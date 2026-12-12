@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<title>Macro Recorder</title>
+<HTA:APPLICATION ID="app" APPLICATIONNAME="Macro Recorder" BORDER="thick" CAPTION="yes" SYSMENU="yes" MINIMIZEBUTTON="yes" MAXIMIZEBUTTON="yes" SCROLL="no" SINGLEINSTANCE="yes" CONTEXTMENU="no" />
+<style>
+html,body{height:100%;margin:0;overflow:hidden}
+*{box-sizing:border-box}
+body{background:#15171c;color:#e4e7ee;font:14px "Segoe UI",Tahoma,sans-serif}
+button,input,select{font:inherit;color:#e4e7ee;outline:none}
+button{cursor:pointer}
+i{font-style:normal;font-family:"Segoe UI Symbol","Segoe UI",sans-serif}
+kbd{display:inline-block;background:#262a33;border:1px solid #3a3f4b;border-bottom-width:2px;border-radius:5px;padding:0 6px;margin:0 3px;font:12px "Segoe UI",sans-serif;color:#e4e7ee}
+#full{display:flex;flex-direction:row;height:100%}
+body.mini #full{display:none}
+#mini{display:none;height:100%;padding:16px 18px;background:#15171c}
+body.mini #mini{display:block}
+
+/* ---- ventana compacta ---- */
+#miniRow{display:flex;align-items:center;margin-bottom:6px}
+#miniDot{width:14px;height:14px;border-radius:7px;background:#8b95a9;margin-right:10px;flex:none}
+#miniBox.rec #miniDot{background:#ff5468;animation:pulse 1.1s infinite}
+#miniBox.play #miniDot{background:#34d399;animation:pulse 1.1s infinite}
+#miniBox.pause #miniDot{background:#f5b942}
+@keyframes pulse{0%{opacity:1}50%{opacity:.25}100%{opacity:1}}
+#miniTitle{font-size:20px;font-weight:600}
+#miniSub{color:#aab3c5;min-height:40px;margin:2px 0 8px 24px;line-height:1.45}
+#miniHint{color:#8b95a9;font-size:12px;margin-left:24px}
+
+/* ---- barra lateral ---- */
+#side{width:204px;flex:none;display:flex;flex-direction:column;background:#1c1e24;border-right:1px solid #2b2e36;padding:12px 0}
+.brand{display:flex;align-items:center;padding:2px 16px 14px}
+.logo{width:34px;height:34px;border-radius:10px;background:#4a6df0;background:linear-gradient(135deg,#7aa2ff,#4a6df0);margin-right:11px;position:relative;flex:none}
+.logo:after{content:"";position:absolute;left:11px;top:11px;width:12px;height:12px;border-radius:6px;background:#fff}
+.brand b{display:block;font-size:15px;font-weight:600}
+.brand span{font-size:11px;color:#8a90a0}
+.nav{display:block;width:188px;margin:2px 8px;padding:8px 12px;border:0;border-radius:8px;background:none;text-align:left;color:#d3d7e1}
+.nav:hover{background:#262930}
+.nav.sel{background:#33363f}
+.nav i{display:inline-block;width:24px;color:#aab0bf}
+.nav.rec i{color:#ff6b7d}
+.sec{padding:14px 20px 4px;font-size:12px;color:#8a90a0}
+#macroList{flex:1 1 0px;min-height:0;overflow:auto}
+.mi{margin:2px 8px;padding:7px 10px 7px 30px;border-radius:8px;color:#cfd3dd;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.mi:hover{background:#262930}
+.mi.sel{background:#33363f;color:#fff}
+.sidebot{border-top:1px solid #2b2e36;padding-top:8px;margin-top:6px}
+
+/* ---- zona principal ---- */
+#main{flex:1 1 0px;min-width:0;display:flex;flex-direction:column;background:#1a1c21}
+.head{display:flex;align-items:center;padding:14px 18px 10px}
+.ht{flex:1 1 0px;min-width:0}
+.ht h2{margin:0;font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#status{font-size:12px;color:#3ecf8e;margin-top:2px}
+.hbtn{background:#262930;border:1px solid #373b45;border-radius:8px;padding:6px 12px;margin-left:8px;font-size:13px;white-space:nowrap}
+.hbtn:hover{border-color:#5aa7ff}
+.hbtn.rec{border-color:#7a2b37;color:#ff8a98}
+.hbtn.rec:hover{background:#ff5468;border-color:#ff5468;color:#fff}
+.hbtn.ok{background:#1f8a4c;border-color:#27a85e;color:#fff;font-weight:600}
+.hbtn.ok:hover{background:#27a85e}
+.hbtn.danger:hover{border-color:#ff5468;color:#ff8a98}
+
+/* ---- tarjetas de pasos ---- */
+#steps{flex:1 1 0px;min-height:0;overflow:auto;padding:6px 18px 8px}
+.empty{max-width:420px;margin:50px auto;text-align:center;color:#8a90a0;line-height:1.7}
+.empty h2{color:#e4e7ee;font-size:18px;margin:0 0 14px;font-weight:600}
+.empty ol{text-align:left;display:inline-block;margin:0;padding-left:20px}
+.step{display:flex;align-items:center;min-height:52px;margin:0 0 7px;border-radius:9px;border:2px solid transparent;color:#fff;overflow:hidden;cursor:pointer}
+.step:hover{border-color:rgba(255,255,255,.18)}
+.t-move{background:#175a66}.t-mouse{background:#6a2f1e}.t-key{background:#1d4580}.t-wheel{background:#4b2a73}.t-wait{background:#1c5c37}
+.step.sel{box-shadow:inset 0 0 0 2px rgba(255,255,255,.4)}
+.step.cur{border-color:#5aa7ff;box-shadow:0 0 0 2px rgba(90,167,255,.25)}
+.step .num{width:42px;align-self:stretch;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;background:rgba(0,0,0,.3);flex:none}
+.step .chk{margin:0 4px 0 12px;flex:none}
+.step .ic{width:26px;text-align:center;font-size:17px;margin:0 8px 0 4px;flex:none;font-family:"Segoe UI Symbol","Segoe UI",sans-serif}
+.step .desc{flex:1 1 0px;min-width:0;overflow:hidden;padding:5px 0}
+.step .desc b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.step .desc small{display:block;color:rgba(255,255,255,.65);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{display:inline-block;background:rgba(0,0,0,.35);color:#d9ccff;border-radius:10px;padding:0 7px;font-size:11px;margin-left:8px;font-weight:400}
+.tm{background:rgba(0,0,0,.3);border-radius:12px;padding:3px 10px;margin:0 10px;font-size:12px;white-space:nowrap;flex:none}
+.acts{white-space:nowrap;padding-right:10px;flex:none}
+.acts button{background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);border-radius:6px;padding:3px 10px;margin-left:6px;font-size:12px;color:#fff}
+.acts button:hover{background:rgba(255,255,255,.2)}
+.acts button.d:hover{background:#c0392b;border-color:#e74c3c}
+
+/* ---- barra inferior ---- */
+.dock{padding:8px 18px 10px;border-top:1px solid #2b2e36;text-align:center}
+.tb{display:inline-block;background:#22252c;border:1px solid #32363f;border-radius:12px;padding:4px 6px}
+.tbb{display:inline-block;width:66px;padding:6px 0 5px;background:none;border:0;border-radius:8px;font-size:12px;color:#cbd0db;vertical-align:middle}
+.tbb:hover{background:#2d3139}
+.tbb i{display:block;font-size:18px;margin-bottom:2px}
+.tbb.rnd{color:#c9b8ff}
+.tsep{display:inline-block;width:1px;height:36px;background:#363a45;margin:0 6px;vertical-align:middle}
+.keys{margin-top:7px;font-size:12px;color:#7d8394}
+
+/* ---- panel de propiedades ---- */
+#props{width:262px;flex:none;background:#1c1e24;border-left:1px solid #2b2e36;padding:16px 18px;overflow:auto}
+#props h3{margin:0 0 12px;font-size:18px;font-weight:500;color:#cfd3dd}
+.pf{margin-bottom:12px}
+.pf label{display:block;font-size:12px;color:#8a90a0;margin-bottom:4px}
+.pv,#props input[type=text],#props input[type=number],#props select{display:block;width:100%;background:#23262d;border:1px solid #343843;border-radius:7px;padding:6px 10px}
+#props input:focus,#props select:focus{border-color:#5aa7ff}
+.pm{color:#8a90a0;line-height:1.5;font-size:13px}
+.prow{display:flex}
+.prow .pf{flex:1 1 0px}
+.prow .pf+.pf{margin-left:8px}
+.pchk{display:block;margin:4px 0 10px;color:#cfd3dd}
+.pchk input{margin-right:6px;vertical-align:middle}
+.rbox{border:1px solid #4b3f7a;background:#221e36;border-radius:9px;padding:10px 10px 2px;margin-bottom:12px}
+.rbox .pm{font-size:12px;margin:0 0 8px}
+.pbtn{display:block;width:100%;margin-top:7px;background:#262930;border:1px solid #373b45;border-radius:8px;padding:6px 10px;font-size:13px;text-align:left}
+.pbtn:hover{border-color:#5aa7ff}
+
+/* ---- ventanas modales ---- */
+.modal{display:none;position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.62);z-index:50}
+.mb{width:470px;max-width:92%;margin:70px auto 0;background:#1f2229;border:1px solid #343843;border-radius:12px;padding:20px 22px}
+.mb h3{margin:0 0 14px;font-size:18px;font-weight:600}
+.mb .field{margin-bottom:12px}
+.mb .field span{display:block;font-size:12px;color:#8a90a0;margin-bottom:4px}
+.mb select,.mb input[type=number]{width:100%;background:#262930;border:1px solid #373b45;border-radius:8px;padding:7px 10px}
+.mb .check{display:block;margin:6px 0 14px;color:#cfd3dd;font-size:13px}
+.mb .check input{margin-right:6px;vertical-align:middle}
+.mb p{color:#8a90a0;font-size:12px;line-height:1.5;margin:0 0 12px}
+.mb input[type=file]{font-size:12px;margin:4px 0 12px;max-width:100%}
+.mb .row{margin-top:8px;text-align:right}
+#msg{position:fixed;right:290px;bottom:14px;color:#7aa2ff;font-size:12px;z-index:60}
+</style>
+</head>
+<body onload="init()">
+
+<div id="mini">
+  <div id="miniBox">
+    <div id="miniRow"><div id="miniDot"></div><div id="miniTitle">Macro Recorder</div></div>
+    <div id="miniSub"></div>
+    <div id="miniHint"><kbd>F8</kbd> detener grabaci&oacute;n <kbd>F9</kbd> pausa <kbd>F10</kbd> detener reproducci&oacute;n</div>
+  </div>
+</div>
+
+<div id="full">
+  <div id="side">
+    <div class="brand"><div class="logo"></div><div><b>Macro Recorder</b><span>Editor de automatizaci&oacute;n</span></div></div>
+    <button class="nav sel"><i>&#9638;</i>Macros</button>
+    <button class="nav" onclick="newMacro()"><i>&#10133;</i>Crear nueva macro</button>
+    <div class="sec">Mis macros</div>
+    <div id="macroList"></div>
+    <div class="sidebot">
+      <button class="nav rec" onclick="startRec()"><i>&#9679;</i>Grabar</button>
+      <button class="nav" onclick="openModal('mLib')"><i>&#9776;</i>Biblioteca</button>
+      <button class="nav" onclick="openModal('mSet')"><i>&#9881;</i>Ajustes</button>
+    </div>
+  </div>
+
+  <div id="main">
+    <div class="head">
+      <div class="ht"><h2 id="title">Editando</h2><div id="status">Listo</div></div>
+      <button class="hbtn rec" onclick="startRec()"><i>&#9679;</i> Grabar</button>
+      <button class="hbtn ok" onclick="startPlay(0)"><i>&#9654;</i> Reproducir</button>
+      <button class="hbtn" onclick="renameMacro()"><i>&#9998;</i> Renombrar</button>
+      <button class="hbtn danger" onclick="deleteMacro()"><i>&#128465;</i> Eliminar</button>
+    </div>
+    <div id="steps"></div>
+    <div class="dock">
+      <div class="tb">
+        <button class="tbb" onclick="addText()"><i>&#9000;</i>Teclado</button>
+        <button class="tbb" onclick="addClick()"><i>&#128433;</i>Mouse</button>
+        <button class="tbb" onclick="addWheel()"><i>&#8661;</i>Rueda</button>
+        <button class="tbb" onclick="addWait()"><i>&#9201;</i>Pausa</button>
+        <span class="tsep"></span>
+        <button class="tbb rnd" onclick="randSel()" title="Intervalo aleatorio (m&iacute;n&ndash;m&aacute;x) para los pasos marcados"><i>&#127922;</i>Aleatorio</button>
+        <button class="tbb" onclick="unrandSel()" title="Quita el aleatorio de los pasos marcados"><i>&#8634;</i>Fijar</button>
+        <span class="tsep"></span>
+        <button class="tbb" onclick="undo()"><i>&#8630;</i>Deshacer</button>
+        <button class="tbb" onclick="selAll()"><i>&#9745;</i>Todo</button>
+        <button class="tbb" onclick="delSel()"><i>&#10005;</i>Borrar sel.</button>
+      </div>
+      <div class="keys">Marca las casillas para editar varios pasos &middot; <kbd>F8</kbd> detiene la grabaci&oacute;n <kbd>F9</kbd> pausa <kbd>F10</kbd> detiene la reproducci&oacute;n</div>
+    </div>
+  </div>
+
+  <div id="props"></div>
+
+  <div class="modal" id="mSet"><div class="mb">
+    <h3>Ajustes</h3>
+    <div class="field"><span>Velocidad de reproducci&oacute;n</span>
+      <select id="speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="1.5">1.5x</option><option value="2">2x</option><option value="4">4x</option></select></div>
+    <div class="field"><span>Repeticiones (0 = infinitas)</span><input type="number" id="loops" min="0" value="1"></div>
+    <div class="field"><span>Cuenta atr&aacute;s antes de grabar / reproducir</span>
+      <select id="countdown"><option value="2">2 s</option><option value="3" selected>3 s</option><option value="5">5 s</option><option value="10">10 s</option></select></div>
+    <div class="field"><span>Al grabar</span>
+      <select id="recmode"><option value="replace">reemplazar los pasos</option><option value="append">agregar al final</option></select></div>
+    <label class="check"><input type="checkbox" id="chkPair" checked>Al borrar una tecla/bot&oacute;n, borrar tambi&eacute;n su pareja (bajar/subir)</label>
+    <div class="row"><button class="hbtn" onclick="closeModal()">Cerrar</button></div>
+  </div></div>
+
+  <div class="modal" id="mLib"><div class="mb">
+    <h3>Biblioteca</h3>
+    <p>Tus macros se guardan en <b>%APPDATA%\MacroRecorder</b> (solo para tu usuario). Pueden contener lo que tecleaste al grabar: no grabes contrase&ntilde;as.</p>
+    <button class="hbtn" style="margin-left:0" onclick="exportJson()">Exportar macro actual al escritorio</button>
+    <p style="margin-top:14px">Importar un archivo .json como macro nueva:</p>
+    <input type="file" id="fileIn" onchange="importJson()">
+    <div class="row"><button class="hbtn danger" onclick="wipeData()">Borrar todos los datos</button><button class="hbtn" onclick="closeModal()">Cerrar</button></div>
+  </div></div>
+  <span id="msg"></span>
+</div>
+
+<!-- ============ PowerShell: GRABADOR ============ -->
+<script type="text/plain" id="psRec">
+param([int]$Wait = 3000)
+$dir = Join-Path $env:TEMP 'MacroRecorder'
+$errFile = Join-Path $dir 'err.txt'
+$stateFile = Join-Path $dir 'state.txt'
+$out = Join-Path $dir 'events.txt'
+$doneFile = Join-Path $dir 'rec.done'
+$stopFile = Join-Path $dir 'stop.flag'
+$w = $null
+function Set-State([string]$s) { try { [IO.File]::WriteAllText($stateFile, $s) } catch {} }
+try {
+  Set-State 'init'
+  Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public struct PT { public int X; public int Y; }
+public class W {
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int k);
+  [DllImport("user32.dll")] public static extern bool GetCursorPos(out PT p);
+  [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint ms);
+}
+'@
+  [void][W]::SetProcessDPIAware()
+  [void][W]::timeBeginPeriod(1)
+  for ($i = [int]($Wait / 1000); $i -gt 0; $i--) {
+    if (Test-Path -LiteralPath $stopFile) { break }
+    Set-State "wait:$i"; Start-Sleep -Seconds 1
+  }
+  $keys = @(8..254 | Where-Object { @(16,17,18,119,120,121) -notcontains $_ })
+  $kd = New-Object 'bool[]' 256
+  $ke = New-Object 'bool[]' 256
+  $mb = New-Object 'bool[]' 8
+  $me = New-Object 'bool[]' 8
+  foreach ($k in $keys) { $kd[$k] = ([W]::GetAsyncKeyState($k) -lt 0) }
+  foreach ($b in 1,2,4) { $mb[$b] = ([W]::GetAsyncKeyState($b) -lt 0) }
+  $p = New-Object PT
+  [void][W]::GetCursorPos([ref]$p)
+  $lx = -99999; $ly = -99999
+  $h8 = ([W]::GetAsyncKeyState(119) -lt 0)
+  $h9 = ([W]::GetAsyncKeyState(120) -lt 0)
+  $w = New-Object System.IO.StreamWriter -ArgumentList $out, $false
+  $w.AutoFlush = $true
+  $sw = [Diagnostics.Stopwatch]::StartNew()
+  $paused = $false; $pauseStart = 0; $pauseTotal = 0; $cnt = 0
+  Set-State 'rec'
+  while ($true) {
+    # Interruptor de seguridad: si se cierra la ventana, la grabacion se detiene sola
+    $cnt++
+    if (($cnt % 10) -eq 0 -and (Test-Path -LiteralPath $stopFile)) { break }
+    $f8 = ([W]::GetAsyncKeyState(119) -lt 0)
+    $f9 = ([W]::GetAsyncKeyState(120) -lt 0)
+    if ($f8 -and -not $h8) { break }
+    if ($f9 -and -not $h9) {
+      $t = $sw.ElapsedMilliseconds
+      if ($paused) { $paused = $false; $pauseTotal += ($t - $pauseStart); Set-State 'rec' }
+      else { $paused = $true; $pauseStart = $t; Set-State 'pause' }
+    }
+    $h8 = $f8; $h9 = $f9
+    if (-not $paused) {
+      $t = $sw.ElapsedMilliseconds - $pauseTotal
+      [void][W]::GetCursorPos([ref]$p)
+      if ($p.X -ne $lx -or $p.Y -ne $ly) {
+        $lx = $p.X; $ly = $p.Y
+        $w.WriteLine(("{0}|m|{1}|{2}" -f $t, $lx, $ly))
+      }
+      foreach ($b in 1,2,4) {
+        $s = ([W]::GetAsyncKeyState($b) -lt 0)
+        if ($s -ne $mb[$b]) {
+          $mb[$b] = $s
+          if ($s) { $w.WriteLine(("{0}|md|{1}" -f $t, $b)); $me[$b] = $true }
+          else { $w.WriteLine(("{0}|mu|{1}" -f $t, $b)); $me[$b] = $false }
+        }
+      }
+      foreach ($k in $keys) {
+        $s = ([W]::GetAsyncKeyState($k) -lt 0)
+        if ($s -ne $kd[$k]) {
+          $kd[$k] = $s
+          if ($s) { $w.WriteLine(("{0}|kd|{1}" -f $t, $k)); $ke[$k] = $true }
+          else { $w.WriteLine(("{0}|ku|{1}" -f $t, $k)); $ke[$k] = $false }
+        }
+      }
+    }
+    Start-Sleep -Milliseconds 5
+  }
+  if ($paused) { $t = $pauseStart - $pauseTotal } else { $t = $sw.ElapsedMilliseconds - $pauseTotal }
+  foreach ($b in 1,2,4) { if ($me[$b]) { $w.WriteLine(("{0}|mu|{1}" -f $t, $b)) } }
+  foreach ($k in $keys) { if ($ke[$k]) { $w.WriteLine(("{0}|ku|{1}" -f $t, $k)) } }
+} catch {
+  [IO.File]::WriteAllText($errFile, ($_ | Out-String))
+} finally {
+  if ($w) { $w.Close() }
+  [IO.File]::WriteAllText($doneFile, '1')
+}
+</script>
+
+<!-- ============ PowerShell: REPRODUCTOR ============ -->
+<script type="text/plain" id="psPlay">
+param([string]$Steps, [double]$Speed = 1, [int]$Loops = 1, [int]$From = 0, [int]$Delay = 3000)
+$dir = Join-Path $env:TEMP 'MacroRecorder'
+$errFile = Join-Path $dir 'err.txt'
+$statusFile = Join-Path $dir 'status.txt'
+$stopFile = Join-Path $dir 'stop.flag'
+$script:idx = -1; $script:loop = 0; $script:stop = $false; $script:paused = $false; $script:pausedMs = 0
+$script:curWait = -1; $script:pc = 0
+$held = @{}
+$rng = New-Object System.Random
+function Set-Status([string]$st) {
+  if (-not $st) { if ($script:paused) { $st = 'pause' } else { $st = 'run' } }
+  try { [IO.File]::WriteAllText($statusFile, ("{0}|{1}|{2}|{3}" -f $script:idx, $script:loop, $st, $script:curWait)) } catch {}
+}
+try {
+  Set-Status 'init'
+  if ($Speed -lt 0.1) { $Speed = 0.1 }
+  if ($Speed -gt 10) { $Speed = 10 }
+  Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public class P {
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int k);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, int d, UIntPtr e);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr e);
+  [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint code, uint type);
+  [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint ms);
+}
+'@
+  [void][P]::SetProcessDPIAware()
+  [void][P]::timeBeginPeriod(1)
+  $sw = [Diagnostics.Stopwatch]::StartNew()
+  $ext = @(33,34,35,36,37,38,39,40,45,46,91,92,93,111,144,163,165)
+  $script:h9 = ([P]::GetAsyncKeyState(120) -lt 0)
+  $script:h10 = ([P]::GetAsyncKeyState(121) -lt 0)
+
+  # Lectura estricta: formato  indice|tipo|espera|datos|aleatorioMin|aleatorioMax
+  $okTypes = @('move','md','mu','kd','ku','wheel','wait')
+  $all = New-Object System.Collections.ArrayList
+  foreach ($ln in [IO.File]::ReadAllLines($Steps)) {
+    if ($ln.Length -gt 0) {
+      $a = $ln.Split('|')
+      if ($okTypes -notcontains $a[1]) { throw "Paso no valido: $($a[1])" }
+      $r0 = -1.0; $r1 = -1.0
+      if ($a.Length -ge 6) { $r0 = [double]$a[4]; $r1 = [double]$a[5] }
+      [void]$all.Add(@{ i = [int]$a[0]; t = $a[1]; d = [double]$a[2]; p = $a[3]; r0 = $r0; r1 = $r1 })
+    }
+  }
+
+  function KeyEv([int]$vk, [bool]$up) {
+    $f = 0
+    if ($ext -contains $vk) { $f = 1 }
+    if ($up) { $f = $f -bor 2 }
+    $sc = [P]::MapVirtualKey([uint32]$vk, 0)
+    [P]::keybd_event([byte]$vk, [byte]$sc, [uint32]$f, [UIntPtr]::Zero)
+  }
+  function MouseEv([int]$b, [bool]$up) {
+    $m = @{ 1 = @(2, 4); 2 = @(8, 16); 4 = @(32, 64) }
+    $idx = 0; if ($up) { $idx = 1 }
+    [P]::mouse_event([uint32]$m[$b][$idx], 0, 0, 0, [UIntPtr]::Zero)
+  }
+  function Pump {
+    $a = ([P]::GetAsyncKeyState(120) -lt 0)
+    $c = ([P]::GetAsyncKeyState(121) -lt 0)
+    if ($c -and -not $script:h10) { $script:stop = $true }
+    if ($a -and -not $script:h9) { $script:paused = -not $script:paused; Set-Status '' }
+    $script:h9 = $a; $script:h10 = $c
+    # Interruptor de seguridad: si se cierra la ventana, la reproduccion se detiene sola
+    $script:pc++
+    if (($script:pc % 25) -eq 0 -and (Test-Path -LiteralPath $stopFile)) { $script:stop = $true }
+  }
+  function Sleep-Ms([double]$ms) {
+    $rem = $ms; $last = $sw.Elapsed.TotalMilliseconds
+    while ($rem -gt 0 -and -not $script:stop) {
+      Pump
+      $n = $sw.Elapsed.TotalMilliseconds
+      if ($script:paused) { $script:pausedMs += ($n - $last) } else { $rem -= ($n - $last) }
+      $last = $n
+      if ($rem -gt 0) { Start-Sleep -Milliseconds ([Math]::Max(1, [Math]::Min(8, [int]$rem))) }
+    }
+  }
+  function Run-Step($s, [double]$wms) {
+    switch ($s.t) {
+      'wait'  { Sleep-Ms ($wms / $Speed) }
+      'move'  {
+        $t0 = $sw.Elapsed.TotalMilliseconds; $acc = 0; $pz = $script:pausedMs
+        foreach ($pt in $s.p.Split(';')) {
+          $c = $pt.Split(',')
+          $acc += ([double]$c[2]) / $Speed
+          $d = $t0 + $acc + ($script:pausedMs - $pz) - $sw.Elapsed.TotalMilliseconds
+          if ($d -gt 2) { Sleep-Ms $d }
+          if ($script:stop) { return }
+          [void][P]::SetCursorPos([int]$c[0], [int]$c[1])
+        }
+      }
+      'md'    { MouseEv ([int]$s.p) $false; $held['m' + $s.p] = $true }
+      'mu'    { MouseEv ([int]$s.p) $true; $held.Remove('m' + $s.p) }
+      'kd'    { KeyEv ([int]$s.p) $false; $held['k' + $s.p] = $true }
+      'ku'    { KeyEv ([int]$s.p) $true; $held.Remove('k' + $s.p) }
+      'wheel' { [P]::mouse_event([uint32]2048, 0, 0, [int]$s.p, [UIntPtr]::Zero) }
+    }
+  }
+
+  for ($i = [int]($Delay / 1000); $i -gt 0 -and -not $script:stop; $i--) { Set-Status "wait$i"; Sleep-Ms 1000 }
+  do {
+    $script:loop++
+    foreach ($s in $all) {
+      if ($script:loop -eq 1 -and $s.i -lt $From) { continue }
+      if ($script:stop) { break }
+      $script:idx = $s.i
+
+      # Tiempo aleatorio: se sortea de nuevo en CADA ejecucion de CADA paso
+      $rv = -1
+      if ($s.r1 -ge 0) {
+        $lo = [int]$s.r0; $hi = [int]$s.r1
+        if ($hi -lt $lo) { $tmp = $lo; $lo = $hi; $hi = $tmp }
+        $rv = $rng.Next($lo, $hi + 1)
+      }
+      $script:curWait = $rv
+      Set-Status ''
+
+      while ($script:paused -and -not $script:stop) {
+        $n0 = $sw.Elapsed.TotalMilliseconds
+        Pump
+        Start-Sleep -Milliseconds 20
+        $script:pausedMs += ($sw.Elapsed.TotalMilliseconds - $n0)
+      }
+
+      $pre = $s.d; $wms = 0
+      if ($s.t -eq 'wait') { $wms = [double]$s.p; if ($rv -ge 0) { $wms = $rv } }
+      elseif ($rv -ge 0) { $pre = $rv }
+
+      Sleep-Ms ($pre / $Speed)
+      if ($script:stop) { break }
+      Run-Step $s $wms
+    }
+  } while (-not $script:stop -and ($Loops -eq 0 -or $script:loop -lt $Loops))
+} catch {
+  [IO.File]::WriteAllText($errFile, ($_ | Out-String))
+} finally {
+  try {
+    foreach ($h in @($held.Keys)) {
+      if ($h.StartsWith('k')) { KeyEv ([int]$h.Substring(1)) $true } else { MouseEv ([int]$h.Substring(1)) $true }
+    }
+  } catch {}
+  Set-Status 'done'
+}
+</script>
+
+<script type="text/javascript">
+var fso = new ActiveXObject('Scripting.FileSystemObject');
+var sh  = new ActiveXObject('WScript.Shell');
+var DIR = sh.ExpandEnvironmentStrings('%TEMP%') + '\\MacroRecorder';
+if (!fso.FolderExists(DIR)) fso.CreateFolder(DIR);
+var LIBDIR = sh.ExpandEnvironmentStrings('%APPDATA%') + '\\MacroRecorder';
+if (!fso.FolderExists(LIBDIR)) fso.CreateFolder(LIBDIR);
+var P = {
+  recPs: DIR + '\\rec.ps1', playPs: DIR + '\\play.ps1', events: DIR + '\\events.txt', recDone: DIR + '\\rec.done',
+  state: DIR + '\\state.txt', err: DIR + '\\err.txt', stepsTxt: DIR + '\\steps.txt', status: DIR + '\\status.txt',
+  last: DIR + '\\last.json', lib: LIBDIR + '\\library.json', stop: DIR + '\\stop.flag'
+};
+var MAXMS = 3600000;            /* limite de seguridad: 1 hora por espera */
+var MAXSTEPS = 100000;
+var lib = { active: 0, macros: [{ name: 'Macro 1', steps: [] }] }, cur = null, steps = [], sel = [], hist = [], mode = 'idle', modeStart = new Date(), timer = null, MAIN_W = 1140, MAIN_H = 760, lastChk = -1;
+
+function $(id) { return document.getElementById(id); }
+function readFile(p) { try { if (!fso.FileExists(p)) return ''; var f = fso.OpenTextFile(p, 1); var t = f.AtEndOfStream ? '' : f.ReadAll(); f.Close(); return t; } catch (e) { return ''; } }
+function writeFile(p, t) { var f = fso.CreateTextFile(p, true, false); f.Write(t); f.Close(); }
+function rmFile(p) { try { if (fso.FileExists(p)) fso.DeleteFile(p, true); } catch (e) {} }
+function runPS(script, args) { sh.Run('powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + script + '" ' + args, 0, false); }
+function msg(t) { $('msg').innerHTML = t; clearTimeout(msg.t); msg.t = setTimeout(function () { $('msg').innerHTML = ''; }, 4000); }
+function persist() { try { lib.macros[lib.active].steps = steps; writeFile(P.lib, JSON.stringify(lib)); } catch (e) {} }
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function cleanName(v) { v = String(v == null ? '' : v).replace(/[\x00-\x1f<>"]/g, '').replace(/^\s+|\s+$/g, '').substr(0, 40); return v || 'Macro'; }
+function openModal(id) { $(id).style.display = 'block'; }
+function closeModal() { $('mSet').style.display = 'none'; $('mLib').style.display = 'none'; }
+
+/* ---------- biblioteca de macros ---------- */
+function loadLib() {
+  var d = null, out = [], i, s, old;
+  try {
+    d = JSON.parse(readFile(P.lib));
+    if (d && d.macros && d.macros.length && d.macros.length <= 200) {
+      for (i = 0; i < d.macros.length; i++) { s = sanitize(d.macros[i].steps); if (s) out.push({ name: cleanName(d.macros[i].name), steps: s }); }
+    }
+  } catch (e) { d = null; }
+  if (!out.length) {   /* migraci\u00f3n desde la versi\u00f3n anterior (last.json) */
+    try { old = readFile(P.last); if (old) { s = sanitize(JSON.parse(old)); if (s) out.push({ name: 'Macro 1', steps: s }); } } catch (e) {}
+  }
+  if (!out.length) out.push({ name: 'Macro 1', steps: [] });
+  lib = { active: Math.min(out.length - 1, clampInt(d ? d.active : 0, 0, 200)), macros: out };
+}
+function switchMacro(n) {
+  if (mode !== 'idle') { msg('Det\u00e9n la grabaci\u00f3n o reproducci\u00f3n primero'); return; }
+  if (n < 0 || n >= lib.macros.length) return;
+  persist(); lib.active = n; steps = lib.macros[n].steps; sel = []; cur = null; hist = []; persist(); render();
+}
+function newMacro() {
+  if (mode !== 'idle') return;
+  if (lib.macros.length >= 200) { msg('L\u00edmite de macros alcanzado'); return; }
+  var n = prompt('Nombre de la nueva macro:', 'Macro ' + (lib.macros.length + 1)); if (n === null) return;
+  persist(); lib.macros.push({ name: cleanName(n), steps: [] }); lib.active = lib.macros.length - 1;
+  steps = lib.macros[lib.active].steps; sel = []; cur = null; hist = []; persist(); render();
+}
+function renameMacro() {
+  if (mode !== 'idle') return;
+  var n = prompt('Nuevo nombre de la macro:', lib.macros[lib.active].name); if (n === null) return;
+  lib.macros[lib.active].name = cleanName(n); persist(); render();
+}
+function deleteMacro() {
+  if (mode !== 'idle') return;
+  if (!confirm('\u00bfEliminar la macro "' + lib.macros[lib.active].name + '"?')) return;
+  if (lib.macros.length === 1) lib.macros[0].steps = []; else { lib.macros.splice(lib.active, 1); lib.active = Math.max(0, lib.active - 1); }
+  steps = lib.macros[lib.active].steps; sel = []; cur = null; hist = []; persist(); render();
+}
+function renderSide() {
+  var h = [], i;
+  for (i = 0; i < lib.macros.length; i++) h.push('<div class="mi' + (i === lib.active ? ' sel' : '') + '" data-m="' + i + '" title="' + esc(lib.macros[i].name) + '">&#9656; ' + esc(lib.macros[i].name) + '</div>');
+  $('macroList').innerHTML = h.join('');
+}
+function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+function clampInt(v, lo, hi) { var n = Math.round(Number(v)); if (isNaN(n)) n = 0; return Math.max(lo, Math.min(hi, n)); }
+function secStr(ms) { return String(Math.round(ms / 10) / 100); }
+function parseSec(v) { var n = Number(String(v).replace(',', '.')); return isNaN(n) ? NaN : n; }
+
+/* ---------- validacion de datos (importar / cargar) ---------- */
+function sanitize(data) {
+  var out = [], i, j, s, n, pt, pts, ok = { move: 1, md: 1, mu: 1, kd: 1, ku: 1, wheel: 1, wait: 1 };
+  if (Object.prototype.toString.call(data) !== '[object Array]' || data.length > MAXSTEPS) return null;
+  for (i = 0; i < data.length; i++) {
+    s = data[i];
+    if (!s || typeof s !== 'object' || typeof s.t !== 'string' || !has(ok, s.t)) return null;
+    n = { t: s.t, delay: clampInt(s.delay, 0, MAXMS) };
+    if (s.t === 'move') {
+      if (Object.prototype.toString.call(s.path) !== '[object Array]' || !s.path.length || s.path.length > 50000) return null;
+      pts = [];
+      for (j = 0; j < s.path.length; j++) {
+        pt = s.path[j];
+        if (Object.prototype.toString.call(pt) !== '[object Array]' || pt.length < 3) return null;
+        pts.push([clampInt(pt[0], -32768, 32767), clampInt(pt[1], -32768, 32767), clampInt(pt[2], 0, MAXMS)]);
+      }
+      n.path = pts;
+    } else if (s.t === 'md' || s.t === 'mu') {
+      n.b = Number(s.b); if (n.b !== 1 && n.b !== 2 && n.b !== 4) return null;
+    } else if (s.t === 'kd' || s.t === 'ku') {
+      n.vk = clampInt(s.vk, 1, 254);
+    } else if (s.t === 'wheel') {
+      n.d = clampInt(s.d, -120000, 120000);
+    } else if (s.t === 'wait') {
+      n.ms = clampInt(s.ms, 0, MAXMS); n.delay = 0;
+    }
+    if (s.rnd && Object.prototype.toString.call(s.rnd) === '[object Array]' && s.rnd.length === 2) {
+      var a = clampInt(s.rnd[0], 0, MAXMS), b = clampInt(s.rnd[1], 0, MAXMS);
+      n.rnd = a <= b ? [a, b] : [b, a];
+    }
+    out.push(n);
+  }
+  return out;
+}
+
+function init() {
+  try { window.resizeTo(MAIN_W, MAIN_H); window.moveTo(Math.max(0, (screen.availWidth - MAIN_W) / 2), Math.max(0, (screen.availHeight - MAIN_H) / 2)); } catch (e) {}
+  loadLib(); steps = lib.macros[lib.active].steps;
+  render();
+  timer = setInterval(tick, 200);
+}
+
+/* Interruptor de seguridad: al cerrar la ventana se ordena parar al grabador/reproductor */
+function killSwitch() { try { if (mode !== 'idle') writeFile(P.stop, '1'); } catch (e) {} }
+window.onbeforeunload = killSwitch;
+window.onunload = killSwitch;
+
+/* ---------- ventana compacta mientras graba / reproduce ---------- */
+function goMini() {
+  document.body.className = 'mini';
+  try { window.resizeTo(420, 230); window.moveTo(screen.availWidth - 440, 8); } catch (e) {}
+}
+function leaveMini() {
+  document.body.className = '';
+  try { window.resizeTo(MAIN_W, MAIN_H); window.moveTo(Math.max(0, (screen.availWidth - MAIN_W) / 2), Math.max(0, (screen.availHeight - MAIN_H) / 2)); window.focus(); } catch (e) {}
+}
+function mini(a, b, kind) { $('miniTitle').innerHTML = a; $('miniSub').innerHTML = b || ''; $('miniBox').className = kind || ''; }
+
+/* ---------- grabar ---------- */
+function startRec() {
+  if (mode !== 'idle') return;
+  var wait = parseInt($('countdown').value, 10) * 1000;
+  rmFile(P.events); rmFile(P.recDone); rmFile(P.state); rmFile(P.err); rmFile(P.stop);
+  writeFile(P.recPs, $('psRec').text);
+  runPS(P.recPs, '-Wait ' + wait);
+  mode = 'rec'; modeStart = new Date(); mini('Preparando...', '', '');
+  goMini();
+}
+function parseEvents(txt) {
+  var lines = txt.split(/\r?\n/), out = [], last = 0, cur = null, i, a, t, dt, ty, x, y;
+  for (i = 0; i < lines.length; i++) {
+    if (!lines[i]) continue;
+    a = lines[i].split('|'); t = parseInt(a[0], 10); ty = a[1]; dt = t - last; last = t; if (dt < 0) dt = 0;
+    if (ty === 'm') {
+      x = parseInt(a[2], 10); y = parseInt(a[3], 10);
+      if (cur) cur.path.push([x, y, dt]); else { cur = { t: 'move', delay: dt, path: [[x, y, 0]] }; out.push(cur); }
+    } else {
+      cur = null;
+      if (ty === 'md' || ty === 'mu') out.push({ t: ty, delay: dt, b: parseInt(a[2], 10) });
+      else out.push({ t: ty, delay: dt, vk: parseInt(a[2], 10) });
+    }
+  }
+  if (out.length) out[0].delay = 0;
+  return out;
+}
+function finishRec() {
+  mode = 'idle';
+  var err = readFile(P.err);
+  if (err) { leaveMini(); alert('Error de PowerShell:\n\n' + err); return; }
+  var ev = parseEvents(readFile(P.events));
+  rmFile(P.events);   /* el archivo de eventos contiene todo lo que se tecle\u00f3: se borra al terminar */
+  hist.push(JSON.stringify(steps));
+  if ($('recmode').value === 'replace') steps = ev;
+  else { if (ev.length && steps.length) ev[0].delay = 500; steps = steps.concat(ev); }
+  sel = []; persist(); leaveMini(); render();
+  $('status').innerHTML = 'Grabaci\u00f3n terminada';
+  msg(ev.length + ' pasos grabados');
+}
+
+/* ---------- reproducir ---------- */
+function stepsToLines() {
+  var out = [], i, j, s, p, a, r0, r1;
+  for (i = 0; i < steps.length; i++) {
+    s = steps[i]; p = '';
+    if (s.t === 'move') { a = []; for (j = 0; j < s.path.length; j++) a.push(s.path[j].join(',')); p = a.join(';'); }
+    else if (s.t === 'md' || s.t === 'mu') p = s.b;
+    else if (s.t === 'kd' || s.t === 'ku') p = s.vk;
+    else if (s.t === 'wheel') p = s.d;
+    else if (s.t === 'wait') p = s.ms;
+    r0 = -1; r1 = -1;
+    if (s.rnd) { r0 = s.rnd[0]; r1 = s.rnd[1]; }
+    out.push(i + '|' + s.t + '|' + (s.t === 'wait' ? 0 : (s.delay || 0)) + '|' + p + '|' + r0 + '|' + r1);
+  }
+  return out.join('\r\n');
+}
+function startPlay(from) {
+  if (mode !== 'idle') return;
+  if (!steps.length) { msg('No hay pasos que reproducir'); return; }
+  rmFile(P.status); rmFile(P.err); rmFile(P.stop);
+  writeFile(P.stepsTxt, stepsToLines());
+  writeFile(P.playPs, $('psPlay').text);
+  var sp = parseFloat($('speed').value) || 1, lo = clampInt($('loops').value, 0, 999999), dl = parseInt($('countdown').value, 10) * 1000;
+  runPS(P.playPs, '-Steps "' + P.stepsTxt + '" -Speed ' + sp + ' -Loops ' + lo + ' -From ' + clampInt(from, 0, MAXSTEPS) + ' -Delay ' + dl);
+  mode = 'play'; modeStart = new Date(); mini('Preparando...', '', '');
+  goMini();
+}
+function finishPlay() {
+  mode = 'idle';
+  var err = readFile(P.err);
+  rmFile(P.stepsTxt);   /* copia temporal de la macro: se borra al terminar */
+  leaveMini(); render();
+  if (err) alert('Error de PowerShell:\n\n' + err); else $('status').innerHTML = 'Reproducci\u00f3n terminada';
+}
+function fail(what) {
+  mode = 'idle'; leaveMini();
+  alert('No se pudo iniciar ' + what + '.\n\nPosibles causas: PowerShell bloqueado por una directiva de la empresa o por el antivirus.\n' + readFile(P.err));
+}
+
+function tick() {
+  var el = new Date() - modeStart, st, a, s, w;
+  if (mode === 'rec') {
+    st = readFile(P.state);
+    if (fso.FileExists(P.recDone)) { finishRec(); return; }
+    if (!st) { if (el > 25000) fail('la grabaci\u00f3n'); return; }
+    if (st.indexOf('wait:') === 0) mini('Empieza en ' + st.substr(5) + '...', 'Ve a la ventana donde vas a trabajar', '');
+    else if (st === 'rec') mini('GRABANDO', 'Haz tus acciones con normalidad.<br>Pulsa F8 cuando termines.', 'rec');
+    else if (st === 'pause') mini('EN PAUSA', 'Pulsa F9 para continuar.', 'pause');
+    else mini('Preparando...', 'Compilando el grabador (solo tarda la primera vez)', '');
+  } else if (mode === 'play') {
+    st = readFile(P.status);
+    if (!st) { if (el > 25000) fail('la reproducci\u00f3n'); return; }
+    a = st.split('|'); s = a[2]; w = parseInt(a[3], 10);
+    if (s === 'done') { finishPlay(); return; }
+    if (s.indexOf('wait') === 0) mini('Empieza en ' + s.substr(4) + '...', 'Ve a la ventana que quieres controlar', '');
+    else if (s === 'init') mini('Preparando...', 'Compilando el reproductor', '');
+    else mini(s === 'pause' ? 'EN PAUSA' : 'REPRODUCIENDO',
+      'Paso ' + (parseInt(a[0], 10) + 1) + ' de ' + steps.length + (parseInt(a[1], 10) > 1 ? ' \u00b7 vuelta ' + a[1] : '') +
+      (w >= 0 ? '<br>\uD83C\uDFB2 Espera aleatoria de este paso: <b>' + fmt(w) + '</b>' : ''), s === 'pause' ? 'pause' : 'play');
+  }
+}
+
+/* ---------- editor ---------- */
+function vkName(v) {
+  var N = { 8: 'Retroceso', 9: 'Tab', 13: 'Enter', 20: 'Bloq May\u00fas', 27: 'Esc', 32: 'Espacio', 33: 'Re P\u00e1g', 34: 'Av P\u00e1g', 35: 'Fin', 36: 'Inicio',
+    37: 'Flecha izquierda', 38: 'Flecha arriba', 39: 'Flecha derecha', 40: 'Flecha abajo', 44: 'Impr Pant', 45: 'Insertar', 46: 'Suprimir',
+    91: 'Windows izq.', 92: 'Windows der.', 93: 'Men\u00fa', 144: 'Bloq Num', 160: 'Shift izq.', 161: 'Shift der.', 162: 'Ctrl izq.', 163: 'Ctrl der.', 164: 'Alt izq.', 165: 'Alt Gr' };
+  if (N[v]) return N[v];
+  if (v >= 48 && v <= 57 || v >= 65 && v <= 90) return String.fromCharCode(v);
+  if (v >= 112 && v <= 123) return 'F' + (v - 111);
+  if (v >= 96 && v <= 105) return 'Num ' + (v - 96);
+  return 'Tecla (VK ' + v + ')';
+}
+function bName(b) { return b === 1 ? 'izquierdo' : b === 2 ? 'derecho' : 'central'; }
+function fmt(ms) { return (ms / 1000).toFixed(ms < 10000 ? 2 : 1) + ' s'; }
+function pathDur(s) { var d = 0, i; for (i = 0; i < s.path.length; i++) d += s.path[i][2]; return d; }
+function baseWait(s) { return s.t === 'wait' ? (s.ms || 0) : (s.delay || 0); }
+function stepDur(s) {
+  var w = s.rnd ? (s.rnd[0] + s.rnd[1]) / 2 : baseWait(s);   /* con aleatorio se cuenta el promedio */
+  return w + (s.t === 'move' ? pathDur(s) : 0);
+}
+
+function typeName(s) {
+  var N = { move: 'Movimiento del mouse', md: 'Presionar bot\u00f3n del mouse', mu: 'Soltar bot\u00f3n del mouse', kd: 'Bajar tecla', ku: 'Soltar tecla', wheel: 'Rueda del mouse', wait: 'Pausa' };
+  return N[s.t];
+}
+function pf(label, html) { return '<div class="pf"><label>' + label + '</label>' + html + '</div>'; }
+function renderProps() {
+  var s = cur, h, o;
+  if (!s) { $('props').innerHTML = '<h3>Propiedades</h3><p class="pm">Haz clic en un paso de la lista para ver y editar sus propiedades.<br><br>Marca las casillas de varios pasos para aplicarles un tiempo aleatorio a la vez.</p>'; return; }
+  h = '<h3>Propiedades</h3>' + pf('Tipo', '<div class="pv">' + typeName(s) + '</div>');
+  if (s.t === 'move') h += pf('Valor', '<div class="pv">' + s.path.length + ' puntos &middot; ' + fmt(pathDur(s)) + '</div>');
+  else if (s.t === 'md' || s.t === 'mu') {
+    o = function (v, n) { return '<option value="' + v + '"' + (s.b === v ? ' selected' : '') + '>' + n + '</option>'; };
+    h += pf('Bot\u00f3n', '<select id="pBtn">' + o(1, 'Izquierdo') + o(2, 'Derecho') + o(4, 'Central') + '</select>');
+  }
+  else if (s.t === 'kd' || s.t === 'ku') h += pf('Tecla: ' + esc(vkName(s.vk)), '<input type="number" id="pVk" min="1" max="254" value="' + s.vk + '" title="C\u00f3digo de tecla virtual (VK)">');
+  else if (s.t === 'wheel') h += pf('Desplazamiento (120 = una muesca)', '<input type="number" id="pWheel" step="120" value="' + s.d + '">');
+  if (s.rnd) {
+    h += '<label class="pchk"><input type="checkbox" id="pRnd" checked>\uD83C\uDFB2 Tiempo aleatorio</label>' +
+      '<div class="rbox"><p class="pm">' + (s.t === 'wait' ? 'Duraci\u00f3n' : 'Espera antes del paso') + ' sorteada de nuevo en cada ejecuci\u00f3n.</p><div class="prow">' +
+      pf('M\u00ednimo (s)', '<input type="text" id="pMin" value="' + secStr(s.rnd[0]) + '">') + pf('M\u00e1ximo (s)', '<input type="text" id="pMax" value="' + secStr(s.rnd[1]) + '">') + '</div></div>';
+  } else {
+    h += pf(s.t === 'wait' ? 'Duraci\u00f3n (ms)' : 'Espera antes del paso (ms)', '<input type="number" id="pTime" min="0" step="50" value="' + baseWait(s) + '">') +
+      '<label class="pchk"><input type="checkbox" id="pRnd">\uD83C\uDFB2 Tiempo aleatorio</label>';
+  }
+  h += '<button class="pbtn" data-act="from">&#9654; Reproducir desde aqu\u00ed</button><button class="pbtn" data-act="dup">Duplicar paso</button><button class="pbtn" data-act="pause">Insertar pausa despu\u00e9s</button>';
+  $('props').innerHTML = h;
+}
+
+function render() {
+  var keep = $('steps').scrollTop, h = [], i, s, d, pos = null, tot = 0, isSel, cls, tm, anyR = false, badge, n = steps.length;
+  if (cur && steps.indexOf(cur) < 0) cur = null;
+  if (!n) {
+    $('steps').innerHTML = '<div class="empty"><h2>Esta macro est\u00e1 vac\u00eda</h2>' +
+      '<ol><li>Pulsa <b>Grabar</b> y ve a la ventana que quieras automatizar.</li>' +
+      '<li>Haz tus acciones con normalidad y termina con <kbd>F8</kbd>.</li>' +
+      '<li>Edita los tiempos (incluso <b>aleatorios</b> \uD83C\uDFB2) y pulsa <b>Reproducir</b>.</li></ol></div>';
+  } else {
+    for (i = 0; i < n; i++) {
+      s = steps[i]; isSel = sel.indexOf(s) >= 0; tot += stepDur(s); if (s.rnd) anyR = true;
+      cls = 't-mouse';
+      if (s.t === 'move') { cls = 't-move'; d = ['&#8599;', 'Mover mouse a (' + s.path[s.path.length - 1][0] + ', ' + s.path[s.path.length - 1][1] + ')', s.path.length + ' puntos \u00b7 dura ' + fmt(pathDur(s))]; pos = s.path[s.path.length - 1]; }
+      else if (s.t === 'md') d = ['&#9660;', 'Presionar bot\u00f3n ' + bName(s.b), pos ? 'Posici\u00f3n: ' + pos[0] + ', ' + pos[1] : ''];
+      else if (s.t === 'mu') d = ['&#9650;', 'Soltar bot\u00f3n ' + bName(s.b), pos ? 'Posici\u00f3n: ' + pos[0] + ', ' + pos[1] : ''];
+      else if (s.t === 'kd') { cls = 't-key'; d = ['&#9000;', 'Bajar tecla: ' + esc(vkName(s.vk)), 'Teclado']; }
+      else if (s.t === 'ku') { cls = 't-key'; d = ['&#9000;', 'Soltar tecla: ' + esc(vkName(s.vk)), 'Teclado']; }
+      else if (s.t === 'wheel') { cls = 't-wheel'; d = ['&#8661;', 'Rueda del mouse (' + s.d + ')', '120 = una muesca; negativo = hacia abajo']; }
+      else { cls = 't-wait'; d = ['&#9201;', 'Pausa: ' + (s.rnd ? secStr(s.rnd[0]) + '\u2013' + secStr(s.rnd[1]) + ' s' : (s.ms || 0) + ' ms'), s.rnd ? 'Espera aleatoria' : 'Espera fija']; }
+      badge = s.rnd ? '<span class="badge">\uD83C\uDFB2 aleatorio</span>' : '';
+      tm = s.rnd ? '\uD83C\uDFB2 ' + secStr(s.rnd[0]) + '\u2013' + secStr(s.rnd[1]) + ' s' : '\u23F1 ' + baseWait(s) + ' ms';
+      h.push('<div class="step ' + cls + (s === cur ? ' cur' : '') + (isSel ? ' sel' : '') + '" data-i="' + i + '">' +
+        '<div class="num">' + (i + 1) + '</div><input type="checkbox" class="chk"' + (isSel ? ' checked' : '') + '>' +
+        '<span class="ic">' + d[0] + '</span><div class="desc"><b>' + d[1] + badge + '</b><small>' + d[2] + '</small></div>' +
+        '<div class="tm">' + tm + '</div><div class="acts">' +
+        (i > 0 ? '<button data-act="up">Subir</button>' : '') + (i < n - 1 ? '<button data-act="down">Bajar</button>' : '') +
+        '<button data-act="edit">Editar</button><button class="d" data-act="del">Eliminar</button></div></div>');
+    }
+    $('steps').innerHTML = h.join('');
+  }
+  $('steps').scrollTop = keep;
+  $('title').innerHTML = 'Editando: ' + esc(lib.macros[lib.active].name);
+  $('status').innerHTML = n + ' pasos \u00b7 ' + (anyR ? '\u2248 ' : '') + fmt(tot) + (sel.length ? ' \u00b7 ' + sel.length + ' marcados' : '');
+  renderSide(); renderProps();
+}
+
+function mutate(fn) {
+  if (mode !== 'idle') { msg('Det\u00e9n la grabaci\u00f3n o reproducci\u00f3n para editar'); return; }
+  hist.push(JSON.stringify(steps)); if (hist.length > 60) hist.shift();
+  fn(); persist(); render();
+}
+function undo() { if (mode !== 'idle') return; if (!hist.length) { msg('Nada que deshacer'); return; } steps = JSON.parse(hist.pop()); sel = []; cur = null; persist(); render(); }
+function selAll() { sel = (sel.length === steps.length) ? [] : steps.slice(0); render(); }
+function insertIndex() { var m = -1, i; for (i = 0; i < steps.length; i++) if (sel.indexOf(steps[i]) >= 0) m = i; return m < 0 ? steps.length : m + 1; }
+function pairIdx(i) {
+  var s = steps[i], j;
+  if (s.t === 'kd') { for (j = i + 1; j < steps.length; j++) if (steps[j].t === 'ku' && steps[j].vk === s.vk) return j; }
+  else if (s.t === 'ku') { for (j = i - 1; j >= 0; j--) if (steps[j].t === 'kd' && steps[j].vk === s.vk) return j; }
+  else if (s.t === 'md') { for (j = i + 1; j < steps.length; j++) if (steps[j].t === 'mu' && steps[j].b === s.b) return j; }
+  else if (s.t === 'mu') { for (j = i - 1; j >= 0; j--) if (steps[j].t === 'md' && steps[j].b === s.b) return j; }
+  return -1;
+}
+function deleteIdx(idxs) {
+  var set = {}, i, p;
+  for (i = 0; i < idxs.length; i++) { set[idxs[i]] = 1; if ($('chkPair').checked) { p = pairIdx(idxs[i]); if (p >= 0) set[p] = 1; } }
+  mutate(function () { var out = [], k; for (k = 0; k < steps.length; k++) if (!set[k]) out.push(steps[k]); steps = out; sel = []; });
+}
+function delSel() {
+  var idxs = [], i;
+  for (i = 0; i < steps.length; i++) if (sel.indexOf(steps[i]) >= 0) idxs.push(i);
+  if (!idxs.length) { msg('Marca pasos con las casillas'); return; }
+  deleteIdx(idxs);
+}
+function clearAll() { if (steps.length && confirm('\u00bfEliminar todos los pasos?')) mutate(function () { steps = []; sel = []; }); }
+function addWait() { mutate(function () { steps.splice(insertIndex(), 0, { t: 'wait', ms: 1000, delay: 0 }); }); }
+function addClick() { mutate(function () { steps.splice(insertIndex(), 0, { t: 'md', b: 1, delay: 0 }, { t: 'mu', b: 1, delay: 60 }); }); }
+function addWheel() {
+  var v = prompt('Desplazamiento de la rueda (120 = una muesca hacia arriba, -120 = una hacia abajo):', '-120');
+  if (v === null || isNaN(parseInt(v, 10))) return;
+  mutate(function () { steps.splice(insertIndex(), 0, { t: 'wheel', d: clampInt(v, -120000, 120000), delay: 100 }); });
+}
+function addText() {
+  var t = prompt('Texto a escribir (letras, n\u00fameros y espacios). Antes debe haber un clic en el campo.', '');
+  if (!t) return;
+  var add = [], i, c, v, up, skipped = 0;
+  for (i = 0; i < t.length; i++) {
+    c = t.charAt(i); v = 0; up = false;
+    if (/[a-z]/.test(c)) v = c.toUpperCase().charCodeAt(0);
+    else if (/[A-Z]/.test(c)) { v = c.charCodeAt(0); up = true; }
+    else if (/[0-9]/.test(c)) v = c.charCodeAt(0);
+    else if (c === ' ') v = 32;
+    else if (c === '\n' || c === '\r') v = 13;
+    else { skipped++; continue; }
+    if (up) add.push({ t: 'kd', vk: 160, delay: 20 });
+    add.push({ t: 'kd', vk: v, delay: 30 }); add.push({ t: 'ku', vk: v, delay: 40 });
+    if (up) add.push({ t: 'ku', vk: 160, delay: 20 });
+  }
+  if (!add.length) { msg('Ning\u00fan car\u00e1cter v\u00e1lido'); return; }
+  mutate(function () { var at = insertIndex(), k; for (k = 0; k < add.length; k++) steps.splice(at + k, 0, add[k]); });
+  if (skipped) msg(skipped + ' s\u00edmbolos omitidos (usa grabaci\u00f3n para esos)');
+}
+
+/* ---------- tiempos aleatorios ---------- */
+function toggleRnd(s) {
+  if (s.rnd) { s.rnd = null; delete s.rnd; return; }
+  var base = baseWait(s), mn = Math.round(base / 5), mx = Math.max(base * 4, mn + 1000);
+  s.rnd = [Math.min(mn, MAXMS), Math.min(mx, MAXMS)];
+}
+function randSel() {
+  var idxs = [], i, a, b, tmp;
+  for (i = 0; i < steps.length; i++) if (sel.indexOf(steps[i]) >= 0) idxs.push(i);
+  if (!idxs.length) { msg('Marca primero los pasos (casillas) a los que quieres aplicar el intervalo'); return; }
+  a = prompt('Tiempo M\u00cdNIMO en segundos (ej. 1):', '1'); if (a === null) return;
+  b = prompt('Tiempo M\u00c1XIMO en segundos (ej. 20):', '20'); if (b === null) return;
+  a = parseSec(a); b = parseSec(b);
+  if (isNaN(a) || isNaN(b) || a < 0 || b < 0) { msg('Valores no v\u00e1lidos'); return; }
+  a = Math.min(MAXMS, Math.round(a * 1000)); b = Math.min(MAXMS, Math.round(b * 1000));
+  if (a > b) { tmp = a; a = b; b = tmp; }
+  mutate(function () { var k; for (k = 0; k < idxs.length; k++) steps[idxs[k]].rnd = [a, b]; });
+  msg('Aleatorio ' + secStr(a) + '\u2013' + secStr(b) + ' s aplicado a ' + idxs.length + ' paso(s)');
+}
+function unrandSel() {
+  var idxs = [], i;
+  for (i = 0; i < steps.length; i++) if (sel.indexOf(steps[i]) >= 0 && steps[i].rnd) idxs.push(i);
+  if (!idxs.length) { msg('Ning\u00fan paso marcado tiene tiempo aleatorio'); return; }
+  mutate(function () { var k; for (k = 0; k < idxs.length; k++) { steps[idxs[k]].rnd = null; delete steps[idxs[k]].rnd; } });
+}
+
+function findUp(el, test) { while (el && el !== document.body) { if (test(el)) return el; el = el.parentNode; } return null; }
+$('macroList').onclick = function (e) {
+  e = e || window.event; var t = e.target || e.srcElement;
+  var r = findUp(t, function (n) { return n.getAttribute && n.getAttribute('data-m') !== null; });
+  if (r) switchMacro(parseInt(r.getAttribute('data-m'), 10));
+};
+$('steps').onclick = function (e) {
+  e = e || window.event; var t = e.target || e.srcElement;
+  var row = findUp(t, function (n) { return n.className && String(n.className).indexOf('step') >= 0 && n.getAttribute('data-i') !== null; });
+  if (!row) return;
+  var i = parseInt(row.getAttribute('data-i'), 10), s = steps[i], act = t.getAttribute && t.getAttribute('data-act');
+  if (t.className === 'chk') {
+    var k = sel.indexOf(s);
+    if (e.shiftKey && lastChk >= 0) { var a = Math.min(i, lastChk), b = Math.max(i, lastChk), j; for (j = a; j <= b; j++) if (sel.indexOf(steps[j]) < 0) sel.push(steps[j]); }
+    else if (t.checked && k < 0) sel.push(s); else if (!t.checked && k >= 0) sel.splice(k, 1);
+    lastChk = i; render(); return;
+  }
+  if (act === 'del') deleteIdx([i]);
+  else if (act === 'up' && i > 0) mutate(function () { var x = steps[i - 1]; steps[i - 1] = steps[i]; steps[i] = x; });
+  else if (act === 'down' && i < steps.length - 1) mutate(function () { var x = steps[i + 1]; steps[i + 1] = steps[i]; steps[i] = x; });
+  else { cur = s; render(); }
+};
+$('props').onclick = function (e) {
+  e = e || window.event; var t = e.target || e.srcElement, act = t.getAttribute && t.getAttribute('data-act'), i;
+  if (!cur || !act) return;
+  i = steps.indexOf(cur); if (i < 0) return;
+  if (act === 'from') startPlay(i);
+  else if (act === 'dup') mutate(function () { var c = JSON.parse(JSON.stringify(cur)); steps.splice(i + 1, 0, c); cur = c; });
+  else if (act === 'pause') mutate(function () { steps.splice(i + 1, 0, { t: 'wait', ms: 1000, delay: 0 }); });
+};
+$('props').onchange = function (e) {
+  e = e || window.event; var t = e.target || e.srcElement, s = cur, v;
+  if (!s || !t.id) return;
+  if (t.id === 'pBtn') { v = parseInt(t.value, 10); mutate(function () { s.b = v; }); }
+  else if (t.id === 'pVk') { v = clampInt(t.value, 1, 254); mutate(function () { s.vk = v; }); }
+  else if (t.id === 'pWheel') { v = clampInt(t.value, -120000, 120000); mutate(function () { s.d = v; }); }
+  else if (t.id === 'pTime') { v = clampInt(t.value, 0, MAXMS); mutate(function () { if (s.t === 'wait') s.ms = v; else s.delay = v; }); }
+  else if (t.id === 'pRnd') mutate(function () { toggleRnd(s); });
+  else if (t.id === 'pMin' || t.id === 'pMax') {
+    v = parseSec(t.value);
+    if (isNaN(v) || v < 0) { render(); msg('Valor no v\u00e1lido'); return; }
+    v = Math.min(MAXMS, Math.round(v * 1000));
+    mutate(function () {
+      if (t.id === 'pMin') { s.rnd[0] = v; if (s.rnd[1] < v) s.rnd[1] = v; }
+      else { s.rnd[1] = v; if (s.rnd[0] > v) s.rnd[0] = v; }
+    });
+  }
+};
+
+/* exportar / importar */
+function exportJson() {
+  var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; };
+  var nm = lib.macros[lib.active].name.replace(/[^A-Za-z0-9_-]/g, '_');
+  var p = sh.SpecialFolders('Desktop') + '\\' + nm + '-' + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()) + '.json';
+  try { writeFile(p, JSON.stringify(steps)); msg('Guardado en el escritorio'); } catch (e) { msg('No se pudo guardar'); }
+}
+function importJson() {
+  var p = $('fileIn').value; if (!p) return;
+  if (mode !== 'idle') { msg('Det\u00e9n la grabaci\u00f3n o reproducci\u00f3n primero'); return; }
+  try {
+    var data = sanitize(JSON.parse(readFile(p)));
+    if (!data || lib.macros.length >= 200) throw 1;
+    persist(); lib.macros.push({ name: cleanName(fso.GetBaseName(p)), steps: data }); lib.active = lib.macros.length - 1;
+    steps = data; sel = []; cur = null; hist = []; persist(); render(); closeModal();
+    msg('Importados ' + data.length + ' pasos como macro nueva');
+  } catch (e) { msg('Archivo no v\u00e1lido'); }
+}
+function wipeData() {
+  if (mode !== 'idle') { msg('Det\u00e9n la grabaci\u00f3n o reproducci\u00f3n primero'); return; }
+  if (!confirm('\u00bfBorrar TODAS las macros guardadas y los archivos temporales de Macro Recorder?\n(Exporta antes lo que quieras conservar.)')) return;
+  var k; for (k in P) if (has(P, k) && k !== 'recPs' && k !== 'playPs') rmFile(P[k]);
+  lib = { active: 0, macros: [{ name: 'Macro 1', steps: [] }] }; steps = lib.macros[0].steps; sel = []; cur = null; hist = [];
+  render(); closeModal(); msg('Datos borrados');
+}
+</script>
+</body>
+</html>
