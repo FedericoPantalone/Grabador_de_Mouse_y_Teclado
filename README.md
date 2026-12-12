@@ -1,6 +1,6 @@
 # Grabador de Mouse y Teclado
 
-![Logo de Grabador de Mouse y Teclado](Grabador%20de%20Mouse%20y%20Teclado.png)
+<img src="Grabador%20de%20Mouse%20y%20Teclado.png" alt="Logo de Grabador de Mouse y Teclado" width="341">
 
 **Grabador de Mouse y Teclado** es una aplicación de escritorio para Windows que permite grabar acciones del teclado y del mouse, revisarlas y reproducirlas como macros. Está pensada para automatizar tareas repetitivas en aplicaciones que estés autorizado a utilizar.
 

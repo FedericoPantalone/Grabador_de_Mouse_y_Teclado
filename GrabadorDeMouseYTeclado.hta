@@ -484,19 +484,79 @@ var MAXMS = 3600000;            /* limite de seguridad: 1 hora por espera */
 var MAXSTEPS = 100000;
 var lib = { active: 0, macros: [{ name: 'Macro 1', steps: [] }] }, cur = null, steps = [], sel = [], hist = [], mode = 'idle', modeStart = new Date(), timer = null, MAIN_W = 1140, MAIN_H = 760, lastChk = -1;
 
+/**
+ * Busca un elemento de la interfaz por su identificador.
+ *
+ * @param {string} id - Identificador del elemento HTML.
+ * @returns {HTMLElement|null} Elemento encontrado o `null` si no existe.
+ */
 function $(id) { return document.getElementById(id); }
+/**
+ * Lee el contenido de un archivo de texto si está disponible.
+ *
+ * @param {string} p - Ruta del archivo.
+ * @returns {string} Contenido leído o una cadena vacía si no se puede leer.
+ */
 function readFile(p) { try { if (!fso.FileExists(p)) return ''; var f = fso.OpenTextFile(p, 1); var t = f.AtEndOfStream ? '' : f.ReadAll(); f.Close(); return t; } catch (e) { return ''; } }
+/**
+ * Crea o reemplaza un archivo de texto con el contenido indicado.
+ *
+ * @param {string} p - Ruta del archivo.
+ * @param {string} t - Texto que se escribirá.
+ */
 function writeFile(p, t) { var f = fso.CreateTextFile(p, true, false); f.Write(t); f.Close(); }
+/**
+ * Elimina un archivo si existe, sin interrumpir la aplicación ante un error.
+ *
+ * @param {string} p - Ruta del archivo que se eliminará.
+ */
 function rmFile(p) { try { if (fso.FileExists(p)) fso.DeleteFile(p, true); } catch (e) {} }
+/**
+ * Inicia un script de PowerShell en segundo plano y sin mostrar su ventana.
+ *
+ * @param {string} script - Ruta del script que se ejecutará.
+ * @param {string} args - Argumentos que se pasarán al script.
+ */
 function runPS(script, args) { sh.Run('powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + script + '" ' + args, 0, false); }
+/**
+ * Muestra un mensaje temporal en la interfaz.
+ *
+ * @param {string} t - Texto del mensaje.
+ */
 function msg(t) { $('msg').innerHTML = t; clearTimeout(msg.t); msg.t = setTimeout(function () { $('msg').innerHTML = ''; }, 4000); }
+/**
+ * Guarda la biblioteca y los pasos de la macro activa en el perfil del usuario.
+ */
 function persist() { try { lib.macros[lib.active].steps = steps; writeFile(P.lib, JSON.stringify(lib)); } catch (e) {} }
+/**
+ * Escapa caracteres especiales para insertar texto como contenido HTML.
+ *
+ * @param {*} s - Valor que se convertirá en texto seguro para HTML.
+ * @returns {string} Texto con los caracteres HTML escapados.
+ */
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+/**
+ * Normaliza un nombre de macro y limita su longitud.
+ *
+ * @param {*} v - Nombre propuesto.
+ * @returns {string} Nombre limpio o `Macro` si queda vacío.
+ */
 function cleanName(v) { v = String(v == null ? '' : v).replace(/[\x00-\x1f<>"]/g, '').replace(/^\s+|\s+$/g, '').substr(0, 40); return v || 'Macro'; }
+/**
+ * Muestra una ventana modal por su identificador.
+ *
+ * @param {string} id - Identificador del elemento modal.
+ */
 function openModal(id) { $(id).style.display = 'block'; }
+/**
+ * Oculta las ventanas modales de ajustes y biblioteca.
+ */
 function closeModal() { $('mSet').style.display = 'none'; $('mLib').style.display = 'none'; }
 
 /* ---------- biblioteca de macros ---------- */
+/**
+ * Carga, valida y prepara la biblioteca de macros guardada para el usuario.
+ */
 function loadLib() {
   var d = null, out = [], i, s, old;
   try {
@@ -511,11 +571,19 @@ function loadLib() {
   if (!out.length) out.push({ name: 'Macro 1', steps: [] });
   lib = { active: Math.min(out.length - 1, clampInt(d ? d.active : 0, 0, 200)), macros: out };
 }
+/**
+ * Guarda la macro activa y cambia a otra macro de la biblioteca.
+ *
+ * @param {number} n - Índice de la macro que se activará.
+ */
 function switchMacro(n) {
   if (mode !== 'idle') { msg('Det\u00e9n la grabaci\u00f3n o reproducci\u00f3n primero'); return; }
   if (n < 0 || n >= lib.macros.length) return;
   persist(); lib.active = n; steps = lib.macros[n].steps; sel = []; cur = null; hist = []; persist(); render();
 }
+/**
+ * Solicita un nombre y añade una macro vacía a la biblioteca.
+ */
 function newMacro() {
   if (mode !== 'idle') return;
   if (lib.macros.length >= 200) { msg('L\u00edmite de macros alcanzado'); return; }
@@ -523,28 +591,70 @@ function newMacro() {
   persist(); lib.macros.push({ name: cleanName(n), steps: [] }); lib.active = lib.macros.length - 1;
   steps = lib.macros[lib.active].steps; sel = []; cur = null; hist = []; persist(); render();
 }
+/**
+ * Solicita y guarda un nuevo nombre para la macro activa.
+ */
 function renameMacro() {
   if (mode !== 'idle') return;
   var n = prompt('Nuevo nombre de la macro:', lib.macros[lib.active].name); if (n === null) return;
   lib.macros[lib.active].name = cleanName(n); persist(); render();
 }
+/**
+ * Pide confirmación y elimina la macro activa o vacía sus pasos.
+ */
 function deleteMacro() {
   if (mode !== 'idle') return;
   if (!confirm('\u00bfEliminar la macro "' + lib.macros[lib.active].name + '"?')) return;
   if (lib.macros.length === 1) lib.macros[0].steps = []; else { lib.macros.splice(lib.active, 1); lib.active = Math.max(0, lib.active - 1); }
   steps = lib.macros[lib.active].steps; sel = []; cur = null; hist = []; persist(); render();
 }
+/**
+ * Actualiza la lista lateral de macros y marca la macro activa.
+ */
 function renderSide() {
   var h = [], i;
   for (i = 0; i < lib.macros.length; i++) h.push('<div class="mi' + (i === lib.active ? ' sel' : '') + '" data-m="' + i + '" title="' + esc(lib.macros[i].name) + '">&#9656; ' + esc(lib.macros[i].name) + '</div>');
   $('macroList').innerHTML = h.join('');
 }
+/**
+ * Comprueba si un objeto posee una propiedad propia con la clave indicada.
+ *
+ * @param {Object} o - Objeto que se inspeccionará.
+ * @param {string} k - Nombre de la propiedad.
+ * @returns {boolean} `true` si la propiedad existe en el objeto.
+ */
 function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+/**
+ * Redondea un valor y lo limita a un intervalo entero.
+ *
+ * @param {number|string} v - Valor que se convertirá en entero.
+ * @param {number} lo - Límite inferior inclusivo.
+ * @param {number} hi - Límite superior inclusivo.
+ * @returns {number} Entero dentro del intervalo indicado.
+ */
 function clampInt(v, lo, hi) { var n = Math.round(Number(v)); if (isNaN(n)) n = 0; return Math.max(lo, Math.min(hi, n)); }
+/**
+ * Convierte milisegundos a una cadena de segundos con dos decimales.
+ *
+ * @param {number} ms - Duración en milisegundos.
+ * @returns {string} Duración expresada en segundos.
+ */
 function secStr(ms) { return String(Math.round(ms / 10) / 100); }
+/**
+ * Interpreta segundos escritos con punto o coma decimal.
+ *
+ * @param {number|string} v - Valor ingresado en segundos.
+ * @returns {number} Segundos numéricos o `NaN` si el valor no es válido.
+ */
 function parseSec(v) { var n = Number(String(v).replace(',', '.')); return isNaN(n) ? NaN : n; }
 
 /* ---------- validacion de datos (importar / cargar) ---------- */
+/**
+ * Valida y normaliza una lista de pasos importados o cargados desde disco.
+ *
+ * @param {*} data - Datos que se comprobarán como lista de pasos.
+ * @returns {Array<Object>|null} Pasos normalizados o `null` si no son válidos.
+ */
 function sanitize(data) {
   var out = [], i, j, s, n, pt, pts, ok = { move: 1, md: 1, mu: 1, kd: 1, ku: 1, wheel: 1, wait: 1 };
   if (Object.prototype.toString.call(data) !== '[object Array]' || data.length > MAXSTEPS) return null;
@@ -579,6 +689,9 @@ function sanitize(data) {
   return out;
 }
 
+/**
+ * Escala uniformemente la barra inferior para que quepa en el ancho disponible.
+ */
 function fitDock() {
   var dock = $('dock'), content = $('dockContent'), available, full;
   if (!dock || !content || dock.clientWidth <= 0) return;
@@ -589,6 +702,9 @@ function fitDock() {
 }
 window.onresize = fitDock;
 
+/**
+ * Inicializa la ventana, carga la biblioteca y comienza la actualización de estado.
+ */
 function init() {
   try { window.resizeTo(MAIN_W, MAIN_H); window.moveTo(Math.max(0, (screen.availWidth - MAIN_W) / 2), Math.max(0, (screen.availHeight - MAIN_H) / 2)); } catch (e) {}
   loadLib(); steps = lib.macros[lib.active].steps;
@@ -597,22 +713,41 @@ function init() {
 }
 
 /* Interruptor de seguridad: al cerrar la ventana se ordena parar al grabador/reproductor */
+/**
+ * Solicita detener el grabador o reproductor cuando se cierra la ventana.
+ */
 function killSwitch() { try { if (mode !== 'idle') writeFile(P.stop, '1'); } catch (e) {} }
 window.onbeforeunload = killSwitch;
 window.onunload = killSwitch;
 
 /* ---------- ventana compacta mientras graba / reproduce ---------- */
+/**
+ * Cambia a la ventana compacta usada durante la grabación o reproducción.
+ */
 function goMini() {
   document.body.className = 'mini';
   try { window.resizeTo(420, 230); window.moveTo(screen.availWidth - 440, 8); } catch (e) {}
 }
+/**
+ * Restaura la ventana principal al terminar una operación.
+ */
 function leaveMini() {
   document.body.className = '';
   try { window.resizeTo(MAIN_W, MAIN_H); window.moveTo(Math.max(0, (screen.availWidth - MAIN_W) / 2), Math.max(0, (screen.availHeight - MAIN_H) / 2)); window.focus(); } catch (e) {}
 }
+/**
+ * Actualiza el título, el texto y el estado visual de la ventana compacta.
+ *
+ * @param {string} a - Título que se mostrará.
+ * @param {string} b - Descripción o instrucciones secundarias.
+ * @param {string} kind - Clase CSS que representa el estado actual.
+ */
 function mini(a, b, kind) { $('miniTitle').innerHTML = a; $('miniSub').innerHTML = b || ''; $('miniBox').className = kind || ''; }
 
 /* ---------- grabar ---------- */
+/**
+ * Prepara los archivos temporales e inicia la captura de teclado y mouse.
+ */
 function startRec() {
   if (mode !== 'idle') return;
   var wait = parseInt($('countdown').value, 10) * 1000;
@@ -622,6 +757,12 @@ function startRec() {
   mode = 'rec'; modeStart = new Date(); mini('Preparando...', '', '');
   goMini();
 }
+/**
+ * Convierte los eventos capturados por PowerShell en pasos editables.
+ *
+ * @param {string} txt - Líneas de eventos con el formato del grabador.
+ * @returns {Array<Object>} Pasos de macro derivados de los eventos.
+ */
 function parseEvents(txt) {
   var lines = txt.split(/\r?\n/), out = [], last = 0, cur = null, i, a, t, dt, ty, x, y;
   for (i = 0; i < lines.length; i++) {
@@ -639,6 +780,9 @@ function parseEvents(txt) {
   if (out.length) out[0].delay = 0;
   return out;
 }
+/**
+ * Finaliza la grabación, incorpora sus eventos a la macro y actualiza la vista.
+ */
 function finishRec() {
   mode = 'idle';
   var err = readFile(P.err);
@@ -654,6 +798,11 @@ function finishRec() {
 }
 
 /* ---------- reproducir ---------- */
+/**
+ * Serializa los pasos de la macro activa para el reproductor de PowerShell.
+ *
+ * @returns {string} Pasos en formato delimitado por líneas.
+ */
 function stepsToLines() {
   var out = [], i, j, s, p, a, r0, r1;
   for (i = 0; i < steps.length; i++) {
@@ -669,6 +818,11 @@ function stepsToLines() {
   }
   return out.join('\r\n');
 }
+/**
+ * Prepara y ejecuta la macro activa desde el paso indicado.
+ *
+ * @param {number} from - Índice del primer paso que se reproducirá.
+ */
 function startPlay(from) {
   if (mode !== 'idle') return;
   if (!steps.length) { msg('No hay pasos que reproducir'); return; }
@@ -680,6 +834,9 @@ function startPlay(from) {
   mode = 'play'; modeStart = new Date(); mini('Preparando...', '', '');
   goMini();
 }
+/**
+ * Limpia los archivos temporales y actualiza la interfaz al terminar la reproducción.
+ */
 function finishPlay() {
   mode = 'idle';
   var err = readFile(P.err);
@@ -687,11 +844,19 @@ function finishPlay() {
   leaveMini(); render();
   if (err) alert('Error de PowerShell:\n\n' + err); else $('status').innerHTML = 'Reproducci\u00f3n terminada';
 }
+/**
+ * Cierra el modo compacto y muestra el motivo por el que no inició una operación.
+ *
+ * @param {string} what - Operación que no pudo iniciarse.
+ */
 function fail(what) {
   mode = 'idle'; leaveMini();
   alert('No se pudo iniciar ' + what + '.\n\nPosibles causas: PowerShell bloqueado por una directiva de la empresa o por el antivirus.\n' + readFile(P.err));
 }
 
+/**
+ * Consulta periódicamente los archivos de estado del grabador y reproductor.
+ */
 function tick() {
   var el = new Date() - modeStart, st, a, s, w;
   if (mode === 'rec') {
@@ -716,6 +881,12 @@ function tick() {
 }
 
 /* ---------- editor ---------- */
+/**
+ * Traduce un código de tecla virtual a una etiqueta legible.
+ *
+ * @param {number} v - Código de tecla virtual.
+ * @returns {string} Nombre legible de la tecla.
+ */
 function vkName(v) {
   var N = { 8: 'Retroceso', 9: 'Tab', 13: 'Enter', 20: 'Bloq May\u00fas', 27: 'Esc', 32: 'Espacio', 33: 'Re P\u00e1g', 34: 'Av P\u00e1g', 35: 'Fin', 36: 'Inicio',
     37: 'Flecha izquierda', 38: 'Flecha arriba', 39: 'Flecha derecha', 40: 'Flecha abajo', 44: 'Impr Pant', 45: 'Insertar', 46: 'Suprimir',
@@ -726,26 +897,79 @@ function vkName(v) {
   if (v >= 96 && v <= 105) return 'Num ' + (v - 96);
   return 'Tecla (VK ' + v + ')';
 }
+/**
+ * Traduce el código del botón del mouse a su nombre en español.
+ *
+ * @param {number} b - Código del botón del mouse.
+ * @returns {string} Nombre del botón.
+ */
 function bName(b) { return b === 1 ? 'izquierdo' : b === 2 ? 'derecho' : 'central'; }
+/**
+ * Formatea una duración en milisegundos para mostrarla en la interfaz.
+ *
+ * @param {number} ms - Duración en milisegundos.
+ * @returns {string} Duración formateada en segundos.
+ */
 function fmt(ms) { return (ms / 1000).toFixed(ms < 10000 ? 2 : 1) + ' s'; }
+/**
+ * Suma las duraciones de los puntos de una trayectoria del mouse.
+ *
+ * @param {Object} s - Paso de tipo movimiento con una lista `path`.
+ * @returns {number} Duración total de la trayectoria en milisegundos.
+ */
 function pathDur(s) { var d = 0, i; for (i = 0; i < s.path.length; i++) d += s.path[i][2]; return d; }
+/**
+ * Obtiene la espera base de un paso, ya sea pausa o demora previa.
+ *
+ * @param {Object} s - Paso de la macro.
+ * @returns {number} Espera en milisegundos.
+ */
 function baseWait(s) { return s.t === 'wait' ? (s.ms || 0) : (s.delay || 0); }
+/**
+ * Calcula la duración estimada de un paso, usando el promedio si es aleatorio.
+ *
+ * @param {Object} s - Paso de la macro.
+ * @returns {number} Duración estimada en milisegundos.
+ */
 function stepDur(s) {
   var w = s.rnd ? (s.rnd[0] + s.rnd[1]) / 2 : baseWait(s);   /* con aleatorio se cuenta el promedio */
   return w + (s.t === 'move' ? pathDur(s) : 0);
 }
 
+/**
+ * Obtiene la etiqueta en español correspondiente al tipo de paso.
+ *
+ * @param {Object} s - Paso cuyo tipo se mostrará.
+ * @returns {string} Nombre legible del tipo de paso.
+ */
 function typeName(s) {
   var N = { move: 'Movimiento del mouse', md: 'Presionar bot\u00f3n del mouse', mu: 'Soltar bot\u00f3n del mouse', kd: 'Bajar tecla', ku: 'Soltar tecla', wheel: 'Rueda del mouse', wait: 'Pausa' };
   return N[s.t];
 }
+/**
+ * Construye el marcado HTML de un campo del panel de propiedades.
+ *
+ * @param {string} label - Etiqueta visible del campo.
+ * @param {string} html - Marcado HTML del control.
+ * @returns {string} Marcado del campo completo.
+ */
 function pf(label, html) { return '<div class="pf"><label>' + label + '</label>' + html + '</div>'; }
+/**
+ * Dibuja las propiedades editables del paso seleccionado.
+ */
 function renderProps() {
   var s = cur, h, o;
   if (!s) { $('props').innerHTML = '<h3>Propiedades</h3><p class="pm">Haz clic en un paso de la lista para ver y editar sus propiedades.<br><br>Marca las casillas de varios pasos para aplicarles un tiempo aleatorio a la vez.</p>'; return; }
   h = '<h3>Propiedades</h3>' + pf('Tipo', '<div class="pv">' + typeName(s) + '</div>');
   if (s.t === 'move') h += pf('Valor', '<div class="pv">' + s.path.length + ' puntos &middot; ' + fmt(pathDur(s)) + '</div>');
   else if (s.t === 'md' || s.t === 'mu') {
+    /**
+     * Construye una opción HTML y refleja si corresponde al botón actual.
+     *
+     * @param {number} v - Código del botón del mouse.
+     * @param {string} n - Etiqueta visible de la opción.
+     * @returns {string} Elemento `option` correspondiente.
+     */
     o = function (v, n) { return '<option value="' + v + '"' + (s.b === v ? ' selected' : '') + '>' + n + '</option>'; };
     h += pf('Bot\u00f3n', '<select id="pBtn">' + o(1, 'Izquierdo') + o(2, 'Derecho') + o(4, 'Central') + '</select>');
   }
@@ -763,6 +987,9 @@ function renderProps() {
   $('props').innerHTML = h;
 }
 
+/**
+ * Redibuja los pasos, el estado, la barra lateral y el panel de propiedades.
+ */
 function render() {
   var keep = $('steps').scrollTop, h = [], i, s, d, pos = null, tot = 0, isSel, cls, tm, anyR = false, badge, n = steps.length;
   if (cur && steps.indexOf(cur) < 0) cur = null;
@@ -799,14 +1026,36 @@ function render() {
   renderSide(); renderProps();
 }
 
+/**
+ * Registra el estado previo, aplica una modificación y persiste los pasos.
+ *
+ * @param {Function} fn - Modificación que se aplicará a los pasos.
+ */
 function mutate(fn) {
   if (mode !== 'idle') { msg('Det\u00e9n la grabaci\u00f3n o reproducci\u00f3n para editar'); return; }
   hist.push(JSON.stringify(steps)); if (hist.length > 60) hist.shift();
   fn(); persist(); render();
 }
+/**
+ * Restaura el estado anterior de los pasos si hay una acción para deshacer.
+ */
 function undo() { if (mode !== 'idle') return; if (!hist.length) { msg('Nada que deshacer'); return; } steps = JSON.parse(hist.pop()); sel = []; cur = null; persist(); render(); }
+/**
+ * Selecciona todos los pasos o quita la selección si ya estaban marcados.
+ */
 function selAll() { sel = (sel.length === steps.length) ? [] : steps.slice(0); render(); }
+/**
+ * Calcula el índice de inserción posterior al último paso seleccionado.
+ *
+ * @returns {number} Índice donde se insertará el siguiente paso.
+ */
 function insertIndex() { var m = -1, i; for (i = 0; i < steps.length; i++) if (sel.indexOf(steps[i]) >= 0) m = i; return m < 0 ? steps.length : m + 1; }
+/**
+ * Busca el evento de liberación o presión que corresponde a una tecla o botón.
+ *
+ * @param {number} i - Índice del evento cuyo par se buscará.
+ * @returns {number} Índice del evento relacionado o `-1` si no existe.
+ */
 function pairIdx(i) {
   var s = steps[i], j;
   if (s.t === 'kd') { for (j = i + 1; j < steps.length; j++) if (steps[j].t === 'ku' && steps[j].vk === s.vk) return j; }
@@ -815,25 +1064,48 @@ function pairIdx(i) {
   else if (s.t === 'mu') { for (j = i - 1; j >= 0; j--) if (steps[j].t === 'md' && steps[j].b === s.b) return j; }
   return -1;
 }
+/**
+ * Elimina los pasos indicados y, si está configurado, sus eventos relacionados.
+ *
+ * @param {number[]} idxs - Índices de los pasos que se eliminarán.
+ */
 function deleteIdx(idxs) {
   var set = {}, i, p;
   for (i = 0; i < idxs.length; i++) { set[idxs[i]] = 1; if ($('chkPair').checked) { p = pairIdx(idxs[i]); if (p >= 0) set[p] = 1; } }
   mutate(function () { var out = [], k; for (k = 0; k < steps.length; k++) if (!set[k]) out.push(steps[k]); steps = out; sel = []; });
 }
+/**
+ * Elimina los pasos seleccionados en la lista.
+ */
 function delSel() {
   var idxs = [], i;
   for (i = 0; i < steps.length; i++) if (sel.indexOf(steps[i]) >= 0) idxs.push(i);
   if (!idxs.length) { msg('Marca pasos con las casillas'); return; }
   deleteIdx(idxs);
 }
+/**
+ * Solicita confirmación y elimina todos los pasos de la macro activa.
+ */
 function clearAll() { if (steps.length && confirm('\u00bfEliminar todos los pasos?')) mutate(function () { steps = []; sel = []; }); }
+/**
+ * Inserta una pausa de un segundo en la posición de inserción actual.
+ */
 function addWait() { mutate(function () { steps.splice(insertIndex(), 0, { t: 'wait', ms: 1000, delay: 0 }); }); }
+/**
+ * Inserta un clic izquierdo con sus eventos de presión y liberación.
+ */
 function addClick() { mutate(function () { steps.splice(insertIndex(), 0, { t: 'md', b: 1, delay: 0 }, { t: 'mu', b: 1, delay: 60 }); }); }
+/**
+ * Solicita un desplazamiento y lo inserta como paso de rueda del mouse.
+ */
 function addWheel() {
   var v = prompt('Desplazamiento de la rueda (120 = una muesca hacia arriba, -120 = una hacia abajo):', '-120');
   if (v === null || isNaN(parseInt(v, 10))) return;
   mutate(function () { steps.splice(insertIndex(), 0, { t: 'wheel', d: clampInt(v, -120000, 120000), delay: 100 }); });
 }
+/**
+ * Convierte letras, números y espacios en pasos de teclado y los inserta.
+ */
 function addText() {
   var t = prompt('Texto a escribir (letras, n\u00fameros y espacios). Antes debe haber un clic en el campo.', '');
   if (!t) return;
@@ -856,11 +1128,19 @@ function addText() {
 }
 
 /* ---------- tiempos aleatorios ---------- */
+/**
+ * Activa o desactiva un intervalo aleatorio para la espera de un paso.
+ *
+ * @param {Object} s - Paso cuyo intervalo aleatorio se modificará.
+ */
 function toggleRnd(s) {
   if (s.rnd) { s.rnd = null; delete s.rnd; return; }
   var base = baseWait(s), mn = Math.round(base / 5), mx = Math.max(base * 4, mn + 1000);
   s.rnd = [Math.min(mn, MAXMS), Math.min(mx, MAXMS)];
 }
+/**
+ * Aplica a los pasos seleccionados un intervalo aleatorio en segundos.
+ */
 function randSel() {
   var idxs = [], i, a, b, tmp;
   for (i = 0; i < steps.length; i++) if (sel.indexOf(steps[i]) >= 0) idxs.push(i);
@@ -874,6 +1154,9 @@ function randSel() {
   mutate(function () { var k; for (k = 0; k < idxs.length; k++) steps[idxs[k]].rnd = [a, b]; });
   msg('Aleatorio ' + secStr(a) + '\u2013' + secStr(b) + ' s aplicado a ' + idxs.length + ' paso(s)');
 }
+/**
+ * Quita el intervalo aleatorio de los pasos seleccionados que lo tengan.
+ */
 function unrandSel() {
   var idxs = [], i;
   for (i = 0; i < steps.length; i++) if (sel.indexOf(steps[i]) >= 0 && steps[i].rnd) idxs.push(i);
@@ -881,12 +1164,29 @@ function unrandSel() {
   mutate(function () { var k; for (k = 0; k < idxs.length; k++) { steps[idxs[k]].rnd = null; delete steps[idxs[k]].rnd; } });
 }
 
+/**
+ * Recorre los antecesores de un elemento hasta encontrar uno que cumpla una prueba.
+ *
+ * @param {*} el - Elemento desde el que comienza la búsqueda.
+ * @param {Function} test - Predicado que determina si un elemento coincide.
+ * @returns {*|null} Primer elemento coincidente o `null`.
+ */
 function findUp(el, test) { while (el && el !== document.body) { if (test(el)) return el; el = el.parentNode; } return null; }
+/**
+ * Activa la macro de la lista lateral indicada por el clic.
+ *
+ * @param {Event} e - Evento del clic recibido por la lista.
+ */
 $('macroList').onclick = function (e) {
   e = e || window.event; var t = e.target || e.srcElement;
   var r = findUp(t, function (n) { return n.getAttribute && n.getAttribute('data-m') !== null; });
   if (r) switchMacro(parseInt(r.getAttribute('data-m'), 10));
 };
+/**
+ * Procesa la selección y las acciones de cada paso de la lista.
+ *
+ * @param {Event} e - Evento del clic recibido por la lista de pasos.
+ */
 $('steps').onclick = function (e) {
   e = e || window.event; var t = e.target || e.srcElement;
   var row = findUp(t, function (n) { return n.className && String(n.className).indexOf('step') >= 0 && n.getAttribute('data-i') !== null; });
@@ -903,6 +1203,11 @@ $('steps').onclick = function (e) {
   else if (act === 'down' && i < steps.length - 1) mutate(function () { var x = steps[i + 1]; steps[i + 1] = steps[i]; steps[i] = x; });
   else { cur = s; render(); }
 };
+/**
+ * Ejecuta la acción del panel de propiedades que se haya pulsado.
+ *
+ * @param {Event} e - Evento del clic recibido por el panel.
+ */
 $('props').onclick = function (e) {
   e = e || window.event; var t = e.target || e.srcElement, act = t.getAttribute && t.getAttribute('data-act'), i;
   if (!cur || !act) return;
@@ -911,6 +1216,11 @@ $('props').onclick = function (e) {
   else if (act === 'dup') mutate(function () { var c = JSON.parse(JSON.stringify(cur)); steps.splice(i + 1, 0, c); cur = c; });
   else if (act === 'pause') mutate(function () { steps.splice(i + 1, 0, { t: 'wait', ms: 1000, delay: 0 }); });
 };
+/**
+ * Aplica al paso activo el valor editado en el panel de propiedades.
+ *
+ * @param {Event} e - Evento de cambio del control editado.
+ */
 $('props').onchange = function (e) {
   e = e || window.event; var t = e.target || e.srcElement, s = cur, v;
   if (!s || !t.id) return;
@@ -931,12 +1241,18 @@ $('props').onchange = function (e) {
 };
 
 /* exportar / importar */
+/**
+ * Exporta los pasos de la macro activa a un archivo JSON en el escritorio.
+ */
 function exportJson() {
   var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; };
   var nm = lib.macros[lib.active].name.replace(/[^A-Za-z0-9_-]/g, '_');
   var p = sh.SpecialFolders('Desktop') + '\\' + nm + '-' + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()) + '.json';
   try { writeFile(p, JSON.stringify(steps)); msg('Guardado en el escritorio'); } catch (e) { msg('No se pudo guardar'); }
 }
+/**
+ * Valida un archivo JSON y lo importa como una macro nueva.
+ */
 function importJson() {
   var p = $('fileIn').value; if (!p) return;
   if (mode !== 'idle') { msg('Det\u00e9n la grabaci\u00f3n o reproducci\u00f3n primero'); return; }
@@ -948,6 +1264,9 @@ function importJson() {
     msg('Importados ' + data.length + ' pasos como macro nueva');
   } catch (e) { msg('Archivo no v\u00e1lido'); }
 }
+/**
+ * Solicita confirmación y elimina las macros y los archivos temporales guardados.
+ */
 function wipeData() {
   if (mode !== 'idle') { msg('Det\u00e9n la grabaci\u00f3n o reproducci\u00f3n primero'); return; }
   if (!confirm('\u00bfBorrar TODAS las macros guardadas y los archivos temporales de Grabador de Mouse y Teclado?\n(Exporta antes lo que quieras conservar.)')) return;
