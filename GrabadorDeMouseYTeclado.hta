@@ -3,8 +3,8 @@
 <head>
 <meta http-equiv="x-ua-compatible" content="ie=edge">
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-<title>Macro Recorder</title>
-<HTA:APPLICATION ID="app" APPLICATIONNAME="Macro Recorder" BORDER="thick" CAPTION="yes" SYSMENU="yes" MINIMIZEBUTTON="yes" MAXIMIZEBUTTON="yes" SCROLL="no" SINGLEINSTANCE="yes" CONTEXTMENU="no" />
+<title>Grabador de Mouse y Teclado</title>
+<HTA:APPLICATION ID="app" APPLICATIONNAME="Grabador de Mouse y Teclado" BORDER="thick" CAPTION="yes" SYSMENU="yes" MINIMIZEBUTTON="yes" MAXIMIZEBUTTON="yes" SCROLL="no" SINGLEINSTANCE="yes" CONTEXTMENU="no" />
 <style>
 html,body{height:100%;margin:0;overflow:hidden}
 *{box-sizing:border-box}
@@ -133,7 +133,7 @@ body.mini #mini{display:block}
 
 <div id="mini">
   <div id="miniBox">
-    <div id="miniRow"><div id="miniDot"></div><div id="miniTitle">Macro Recorder</div></div>
+    <div id="miniRow"><div id="miniDot"></div><div id="miniTitle">Grabador de Mouse y Teclado</div></div>
     <div id="miniSub"></div>
     <div id="miniHint"><kbd>F8</kbd> detener grabaci&oacute;n <kbd>F9</kbd> pausa <kbd>F10</kbd> detener reproducci&oacute;n</div>
   </div>
@@ -141,7 +141,7 @@ body.mini #mini{display:block}
 
 <div id="full">
   <div id="side">
-    <div class="brand"><div class="logo"></div><div><b>Macro Recorder</b><span>Editor de automatizaci&oacute;n</span></div></div>
+    <div class="brand"><div class="logo"></div><div><b>Grabador de Mouse y Teclado</b><span>Editor de automatizaci&oacute;n</span></div></div>
     <button class="nav sel"><i>&#9638;</i>Macros</button>
     <button class="nav" onclick="newMacro()"><i>&#10133;</i>Crear nueva macro</button>
     <div class="sec">Mis macros</div>
@@ -199,7 +199,7 @@ body.mini #mini{display:block}
 
   <div class="modal" id="mLib"><div class="mb">
     <h3>Biblioteca</h3>
-    <p>Tus macros se guardan en <b>%APPDATA%\MacroRecorder</b> (solo para tu usuario). Pueden contener lo que tecleaste al grabar: no grabes contrase&ntilde;as.</p>
+    <p>Tus macros se guardan en <b>%APPDATA%\GrabadorDeMouseYTeclado</b> (solo para tu usuario). Pueden contener lo que tecleaste al grabar: no grabes contrase&ntilde;as.</p>
     <button class="hbtn" style="margin-left:0" onclick="exportJson()">Exportar macro actual al escritorio</button>
     <p style="margin-top:14px">Importar un archivo .json como macro nueva:</p>
     <input type="file" id="fileIn" onchange="importJson()">
@@ -211,7 +211,7 @@ body.mini #mini{display:block}
 <!-- ============ PowerShell: GRABADOR ============ -->
 <script type="text/plain" id="psRec">
 param([int]$Wait = 3000)
-$dir = Join-Path $env:TEMP 'MacroRecorder'
+$dir = Join-Path $env:TEMP 'GrabadorDeMouseYTeclado'
 $errFile = Join-Path $dir 'err.txt'
 $stateFile = Join-Path $dir 'state.txt'
 $out = Join-Path $dir 'events.txt'
@@ -308,7 +308,7 @@ public class W {
 <!-- ============ PowerShell: REPRODUCTOR ============ -->
 <script type="text/plain" id="psPlay">
 param([string]$Steps, [double]$Speed = 1, [int]$Loops = 1, [int]$From = 0, [int]$Delay = 3000)
-$dir = Join-Path $env:TEMP 'MacroRecorder'
+$dir = Join-Path $env:TEMP 'GrabadorDeMouseYTeclado'
 $errFile = Join-Path $dir 'err.txt'
 $statusFile = Join-Path $dir 'status.txt'
 $stopFile = Join-Path $dir 'stop.flag'
@@ -460,10 +460,21 @@ public class P {
 <script type="text/javascript">
 var fso = new ActiveXObject('Scripting.FileSystemObject');
 var sh  = new ActiveXObject('WScript.Shell');
-var DIR = sh.ExpandEnvironmentStrings('%TEMP%') + '\\MacroRecorder';
+var DIR = sh.ExpandEnvironmentStrings('%TEMP%') + '\\GrabadorDeMouseYTeclado';
 if (!fso.FolderExists(DIR)) fso.CreateFolder(DIR);
-var LIBDIR = sh.ExpandEnvironmentStrings('%APPDATA%') + '\\MacroRecorder';
+var LIBDIR = sh.ExpandEnvironmentStrings('%APPDATA%') + '\\GrabadorDeMouseYTeclado';
 if (!fso.FolderExists(LIBDIR)) fso.CreateFolder(LIBDIR);
+var OLDLIBDIR = sh.ExpandEnvironmentStrings('%APPDATA%') + '\\MacroRecorder';
+var oldDataFiles = ['library.json', 'last.json'], oldDataIndex;
+if (fso.FolderExists(OLDLIBDIR)) {
+  for (oldDataIndex = 0; oldDataIndex < oldDataFiles.length; oldDataIndex++) {
+    try {
+      var oldDataPath = OLDLIBDIR + '\\' + oldDataFiles[oldDataIndex];
+      var newDataPath = LIBDIR + '\\' + oldDataFiles[oldDataIndex];
+      if (fso.FileExists(oldDataPath) && !fso.FileExists(newDataPath)) fso.CopyFile(oldDataPath, newDataPath, false);
+    } catch (e) {}
+  }
+}
 var P = {
   recPs: DIR + '\\rec.ps1', playPs: DIR + '\\play.ps1', events: DIR + '\\events.txt', recDone: DIR + '\\rec.done',
   state: DIR + '\\state.txt', err: DIR + '\\err.txt', stepsTxt: DIR + '\\steps.txt', status: DIR + '\\status.txt',
@@ -939,7 +950,7 @@ function importJson() {
 }
 function wipeData() {
   if (mode !== 'idle') { msg('Det\u00e9n la grabaci\u00f3n o reproducci\u00f3n primero'); return; }
-  if (!confirm('\u00bfBorrar TODAS las macros guardadas y los archivos temporales de Macro Recorder?\n(Exporta antes lo que quieras conservar.)')) return;
+  if (!confirm('\u00bfBorrar TODAS las macros guardadas y los archivos temporales de Grabador de Mouse y Teclado?\n(Exporta antes lo que quieras conservar.)')) return;
   var k; for (k in P) if (has(P, k) && k !== 'recPs' && k !== 'playPs') rmFile(P[k]);
   lib = { active: 0, macros: [{ name: 'Macro 1', steps: [] }] }; steps = lib.macros[0].steps; sel = []; cur = null; hist = [];
   render(); closeModal(); msg('Datos borrados');
