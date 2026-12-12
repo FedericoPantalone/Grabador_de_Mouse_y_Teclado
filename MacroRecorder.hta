@@ -86,8 +86,9 @@ body.mini #mini{display:block}
 .acts button.d:hover{background:#c0392b;border-color:#e74c3c}
 
 /* ---- barra inferior ---- */
-.dock{flex:0 0 auto;padding:8px 18px 10px;border-top:1px solid #2b2e36;overflow-x:auto;text-align:left;white-space:nowrap}
-.tb{display:table;margin:0 auto;background:#22252c;border:1px solid #32363f;border-radius:12px;padding:4px 6px}
+.dock{flex:0 0 auto;padding:8px 18px 10px;border-top:1px solid #2b2e36;overflow:hidden;text-align:center}
+.dockContent{display:inline-block;white-space:nowrap}
+.tb{display:inline-block;background:#22252c;border:1px solid #32363f;border-radius:12px;padding:4px 6px}
 .tbb{display:inline-block;width:66px;padding:6px 0 5px;background:none;border:0;border-radius:8px;font-size:12px;color:#cbd0db;vertical-align:middle}
 .tbb:hover{background:#2d3139}
 .tbb i{display:block;font-size:18px;margin-bottom:2px}
@@ -161,21 +162,23 @@ body.mini #mini{display:block}
       <button class="hbtn danger" onclick="deleteMacro()"><i>&#128465;</i> Eliminar</button>
     </div>
     <div id="steps"></div>
-    <div class="dock">
-      <div class="tb">
-        <button class="tbb" onclick="addText()"><i>&#9000;</i>Teclado</button>
-        <button class="tbb" onclick="addClick()"><i>&#128433;</i>Mouse</button>
-        <button class="tbb" onclick="addWheel()"><i>&#8661;</i>Rueda</button>
-        <button class="tbb" onclick="addWait()"><i>&#9201;</i>Pausa</button>
-        <span class="tsep"></span>
-        <button class="tbb rnd" onclick="randSel()" title="Intervalo aleatorio (m&iacute;n&ndash;m&aacute;x) para los pasos marcados"><i>&#127922;</i>Aleatorio</button>
-        <button class="tbb" onclick="unrandSel()" title="Quita el aleatorio de los pasos marcados"><i>&#8634;</i>Fijar</button>
-        <span class="tsep"></span>
-        <button class="tbb" onclick="undo()"><i>&#8630;</i>Deshacer</button>
-        <button class="tbb" onclick="selAll()"><i>&#9745;</i>Todo</button>
-        <button class="tbb" onclick="delSel()"><i>&#10005;</i>Borrar sel.</button>
+    <div class="dock" id="dock">
+      <div class="dockContent" id="dockContent">
+        <div class="tb">
+          <button class="tbb" onclick="addText()"><i>&#9000;</i>Teclado</button>
+          <button class="tbb" onclick="addClick()"><i>&#128433;</i>Mouse</button>
+          <button class="tbb" onclick="addWheel()"><i>&#8661;</i>Rueda</button>
+          <button class="tbb" onclick="addWait()"><i>&#9201;</i>Pausa</button>
+          <span class="tsep"></span>
+          <button class="tbb rnd" onclick="randSel()" title="Intervalo aleatorio (m&iacute;n&ndash;m&aacute;x) para los pasos marcados"><i>&#127922;</i>Aleatorio</button>
+          <button class="tbb" onclick="unrandSel()" title="Quita el aleatorio de los pasos marcados"><i>&#8634;</i>Fijar</button>
+          <span class="tsep"></span>
+          <button class="tbb" onclick="undo()"><i>&#8630;</i>Deshacer</button>
+          <button class="tbb" onclick="selAll()"><i>&#9745;</i>Todo</button>
+          <button class="tbb" onclick="delSel()"><i>&#10005;</i>Borrar sel.</button>
+        </div>
+        <div class="keys">Marca las casillas para editar varios pasos &middot; <kbd>F8</kbd> detiene la grabaci&oacute;n <kbd>F9</kbd> pausa <kbd>F10</kbd> detiene la reproducci&oacute;n</div>
       </div>
-      <div class="keys">Marca las casillas para editar varios pasos &middot; <kbd>F8</kbd> detiene la grabaci&oacute;n <kbd>F9</kbd> pausa <kbd>F10</kbd> detiene la reproducci&oacute;n</div>
     </div>
   </div>
 
@@ -565,10 +568,20 @@ function sanitize(data) {
   return out;
 }
 
+function fitDock() {
+  var dock = $('dock'), content = $('dockContent'), available, full;
+  if (!dock || !content || dock.clientWidth <= 0) return;
+  content.style.zoom = 1;
+  full = content.offsetWidth;
+  available = dock.clientWidth - 36;
+  if (full > 0 && full > available) content.style.zoom = Math.max(0.01, available / full);
+}
+window.onresize = fitDock;
+
 function init() {
   try { window.resizeTo(MAIN_W, MAIN_H); window.moveTo(Math.max(0, (screen.availWidth - MAIN_W) / 2), Math.max(0, (screen.availHeight - MAIN_H) / 2)); } catch (e) {}
   loadLib(); steps = lib.macros[lib.active].steps;
-  render();
+  render(); setTimeout(fitDock, 0);
   timer = setInterval(tick, 200);
 }
 
