@@ -6,7 +6,7 @@
 
 ## Empezar
 
-1. Descarga el repositorio desde [GitHub](https://github.com/FedericoPantalone/MacroRecorder) con **Code → Download ZIP** y extrae el contenido.
+1. Descarga el repositorio desde [GitHub](https://github.com/FedericoPantalone/Grabador_de_Mouse_y_Teclado) con **Code → Download ZIP** y extrae el contenido.
 2. Abre `GrabadorDeMouseYTeclado.hta` con doble clic.
 3. Pulsa **Grabar**. Cuando termine la cuenta atrás, realiza las acciones que quieras guardar.
 4. Pulsa **F8** para terminar la grabación. Revisa los pasos y pulsa **Reproducir** para ejecutar la macro.
@@ -38,4 +38,4 @@ Las macros se guardan en `%APPDATA%\GrabadorDeMouseYTeclado` para el usuario act
 
 ## Repositorio
 
-[github.com/FedericoPantalone/MacroRecorder](https://github.com/FedericoPantalone/MacroRecorder)
+[github.com/FedericoPantalone/MacroRecorder](https://github.com/FedericoPantalone/Grabador_de_Mouse_y_Teclado)
